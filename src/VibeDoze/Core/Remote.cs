@@ -174,6 +174,8 @@ internal sealed class RemoteHookServer : IDisposable
             SessionId = f.GetValueOrDefault("session_id") ?? f.GetValueOrDefault("thread-id"),
             Cwd = f.GetValueOrDefault("cwd"),
             NotificationType = f.GetValueOrDefault("notification_type"),
+            SubagentId = f.GetValueOrDefault("agent_id"),
+            SubagentType = f.GetValueOrDefault("agent_type"),
             ClientTicks = UnixNanosToFileTime(r.Headers.GetValueOrDefault("x-vibedoze-time")),
             RemoteHost = host,
         });
@@ -350,7 +352,7 @@ internal static class RemoteSetup
         agents = [
             ("claude", os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude"), "settings.json",
              ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest",
-              "Notification", "Stop", "StopFailure", "SessionEnd"]),
+              "Notification", "SubagentStart", "SubagentStop", "Stop", "StopFailure", "SessionEnd"]),
             ("codex", os.environ.get("CODEX_HOME") or os.path.join(home, ".codex"), "hooks.json",
              ["UserPromptSubmit", "PostToolUse", "PermissionRequest", "Stop", "Interrupt", "SessionEnd"]),
         ]

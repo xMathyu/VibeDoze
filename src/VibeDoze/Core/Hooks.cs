@@ -15,6 +15,10 @@ public sealed class HookMessage
     public string? SessionId { get; set; }
     public string? Cwd { get; set; }
     public string? NotificationType { get; set; }
+    /// <summary>Set when the event comes from a subagent (Claude Code): its id and its type, e.g. "Explore".</summary>
+    public string? SubagentId { get; set; }
+    /// <summary>Empty for Claude Code's internal agents (prompt suggestions, /btw), which aren't the user's work.</summary>
+    public string? SubagentType { get; set; }
     public int AgentPid { get; set; }
     public long AgentCreation { get; set; }
     /// <summary>When the hook process started (FILETIME). Async hooks can arrive out of order; this sorts them.</summary>
@@ -23,8 +27,9 @@ public sealed class HookMessage
     public string? RemoteHost { get; set; }
 
     /// <summary>
-    /// Wire format (one line): "v2\tagent\tevent\tsession\tcwd\tnotificationType".
+    /// Wire format (one line): "v2\tagent\tevent\tsession\tcwd\tnotificationType\tagentId\tagentType".
     /// Written by VibeDoze.Hook.exe (.NET Framework, no JSON library) and by the fallback "VibeDoze.exe hook".
+    /// The last two fields came later: a line without them is still valid.
     /// </summary>
     public static HookMessage? Parse(string line)
     {
@@ -38,13 +43,17 @@ public sealed class HookMessage
             SessionId = At(parts, 3),
             Cwd = At(parts, 4),
             NotificationType = At(parts, 5),
+            SubagentId = At(parts, 6),
+            SubagentType = At(parts, 7),
         };
     }
 
-    public static string Format(string agent, string evt, string? session, string? cwd, string? notificationType)
+    public static string Format(string agent, string evt, string? session, string? cwd, string? notificationType,
+        string? agentId, string? agentType)
     {
         static string Clean(string? v) => (v ?? string.Empty).Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
-        return string.Join('\t', "v2", Clean(agent), Clean(evt), Clean(session), Clean(cwd), Clean(notificationType)) + "\n";
+        return string.Join('\t', "v2", Clean(agent), Clean(evt), Clean(session), Clean(cwd), Clean(notificationType),
+            Clean(agentId), Clean(agentType)) + "\n";
     }
 }
 
@@ -70,7 +79,9 @@ internal static class HookClient
                 f.GetValueOrDefault("hook_event_name") ?? f.GetValueOrDefault("type") ?? "unknown",
                 f.GetValueOrDefault("session_id") ?? f.GetValueOrDefault("thread-id"),
                 f.GetValueOrDefault("cwd"),
-                f.GetValueOrDefault("notification_type"));
+                f.GetValueOrDefault("notification_type"),
+                f.GetValueOrDefault("agent_id"),
+                f.GetValueOrDefault("agent_type"));
 
             using var pipe = new NamedPipeClientStream(".", AppPaths.PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
             pipe.Connect(300);

@@ -202,7 +202,7 @@ internal sealed class ClaudeIntegration : HookIntegration
     protected override string[] Events { get; } =
     {
         "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "Notification",
-        "Stop", "StopFailure", "SessionEnd",
+        "SubagentStart", "SubagentStop", "Stop", "StopFailure", "SessionEnd",
     };
 
     // Exec form (command + args): no shell involved; forward slashes also survive Git Bash if ever used.

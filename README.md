@@ -99,6 +99,7 @@ Si la temperatura llega al límite con la pantalla encendida, aparece una cuenta
    - `UserPromptSubmit` / `PostToolUse` → trabajando
    - `PermissionRequest` / `Notification` de permiso → esperando
    - `Stop` / `StopFailure` / `Interrupt` → terminó
+   - `SubagentStart` … `SubagentStop` → un subagente trabaja (Claude Code). Cuenta aunque el agente principal ya haya terminado su turno y lo deje corriendo en segundo plano. Los ayudantes internos de Claude Code (sugerencias de prompt, `/btw`) no cuentan.
    - `SessionEnd` → cerrada
 3. **CPU (respaldo sin hooks).** Si el árbol de procesos del agente usa más de ~1.5 % de un núcleo durante unos 9 s seguidos, cuenta como trabajando. No cuentan los picos cortos ni el primer minuto de cada proceso, que es su arranque. Como el modelo puede "pensar" sin usar CPU, en este modo el margen mínimo es de 5 min.
    - La extensión de Codex (VS Code, Cursor…) arranca su `app-server` con cada ventana del editor, aunque no la uses, y su CPU sigue a la interfaz (arranque, abrir el panel, refrescos), no a los turnos. Por eso solo se detecta con hooks: sin ellos aparece como *sin hooks* y no mantiene la laptop despierta.
@@ -107,7 +108,7 @@ Notas de los hooks:
 
 - **Claude Code**: se agregan a `~/.claude/settings.json` sin tocar tus otros ajustes ni hooks, y se guarda un respaldo `settings.json.vibedoze-backup`. Los comentarios `//` del archivo no se conservan al reescribirlo; están en el respaldo. Aplican a las sesiones **nuevas**.
 - **Codex**: se escriben en `~/.codex/hooks.json`. Codex exige **aprobar los hooks nuevos una vez**, con `/hooks` en la CLI o en la configuración de hooks de la extensión. Funcionan aunque uses el sandbox de Windows de Codex (`[windows] sandbox = "elevated"`). VibeDoze no toca tu `notify`.
-- Si un turno se interrumpe sin aviso, se da por terminado tras 10 min sin señales de vida (`HookStaleMinutes`).
+- Si un turno se interrumpe sin aviso, se da por terminado tras 10 min sin señales de vida (`HookStaleMinutes`). Lo mismo vale para un subagente cuyo `SubagentStop` nunca llega.
 
 ## Agentes en un servidor por SSH
 

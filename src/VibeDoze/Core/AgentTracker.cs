@@ -16,6 +16,18 @@ internal sealed class Conversation
     public DateTime LastWorkingUtc { get; set; } = DateTime.MinValue;
     public long LastClientTicks { get; set; }
     public string? Cwd { get; set; }
+    /// <summary>Subagents by agent_id. They can keep working after the main agent ended its turn (background).</summary>
+    public Dictionary<string, Subagent> Subagents { get; } = new();
+}
+
+internal sealed class Subagent
+{
+    public required string Type { get; init; }
+    /// <summary>Hook start time (FILETIME) of its newest event: async hooks can arrive out of order.</summary>
+    public long ClientTicks { get; set; }
+    public DateTime LastSeenUtc { get; set; }
+    /// <summary>SubagentStop arrived. Kept for a while so a late, older event doesn't bring it back.</summary>
+    public bool Done { get; set; }
 }
 
 /// <summary>A running agent (root process) plus the conversations its hooks reported.</summary>
@@ -51,6 +63,8 @@ internal sealed class AgentProcess
     public DateTime? BusySinceUtc { get; set; }
     public bool Working { get; set; }
     public bool Waiting { get; set; }
+    /// <summary>Subagents working right now, in all its conversations.</summary>
+    public int Subagents { get; set; }
     public DateTime LastWorkUtc { get; set; } = DateTime.MinValue;
     public TimeSpan Grace { get; set; }
 
@@ -63,7 +77,8 @@ internal sealed class AgentProcess
 
 /// <summary>
 /// Combines two signals per agent:
-///  • hooks (precise): UserPromptSubmit → working … Stop → idle;
+///  • hooks (precise): UserPromptSubmit → working … Stop → idle; SubagentStart … SubagentStop → a subagent
+///    works, even after the main agent ended its turn (background subagents);
 ///  • CPU of the agent's process tree (fallback when hooks aren't installed).
 /// An agent is "busy" while working and for a grace period after it finishes.
 /// </summary>
@@ -77,6 +92,9 @@ internal sealed class AgentTracker
 
     /// <summary>CPU right after a process starts is its startup (config, plugins, MCP servers), not a turn.</summary>
     private static readonly TimeSpan CpuWarmUp = TimeSpan.FromSeconds(60);
+
+    /// <summary>How long a finished subagent is remembered: async hooks arrive within seconds, out of order.</summary>
+    private static readonly TimeSpan FinishedSubagentMemory = TimeSpan.FromMinutes(5);
 
     private readonly Dictionary<string, AgentProcess> _procs = new();
     private Dictionary<string, string> _aliases = new(); // agent key inside a tree → root key
@@ -180,6 +198,10 @@ internal sealed class AgentTracker
         }
         p.LastHookUtc = now;
 
+        // Claude Code's own helpers (prompt suggestions after a turn, /btw) report as subagents with no type:
+        // they aren't the user's work, and counting them would wake every finished turn for a moment.
+        if (!string.IsNullOrEmpty(m.SubagentId) && string.IsNullOrEmpty(m.SubagentType)) return;
+
         string convId = string.IsNullOrEmpty(m.SessionId) ? "default" : m.SessionId;
         if (IsEvent(m.Event, "SessionEnd"))
         {
@@ -193,6 +215,10 @@ internal sealed class AgentTracker
             conv = new Conversation { Id = convId, StateSinceUtc = now };
             p.Conversations[convId] = conv;
         }
+        string where = m.RemoteHost is { } h ? $"SSH {h}" : $"pid {m.AgentPid}";
+        // Before the check below: that one orders the conversation's events, a subagent orders its own. A
+        // SubagentStop arriving after a newer event of the main agent must still close the subagent.
+        TrackSubagent(conv, m, now, $"{AgentRules.DisplayName(kind)} ({where})");
         if (m.ClientTicks != 0 && m.ClientTicks < conv.LastClientTicks) return; // older async hook arriving late
         conv.LastClientTicks = Math.Max(conv.LastClientTicks, m.ClientTicks);
         conv.LastEventUtc = now;
@@ -201,8 +227,9 @@ internal sealed class AgentTracker
         if (MapEvent(m.Event, m.NotificationType) is not { } next) return;
         if (next != conv.State)
         {
-            string where = m.RemoteHost is { } h ? $"SSH {h}" : $"pid {m.AgentPid}";
-            Log.Info($"{AgentRules.DisplayName(kind)} ({where}): {conv.State} → {next} [{m.Event}]");
+            int running = conv.Subagents.Values.Count(s => !s.Done);
+            string still = next == TurnState.Idle && running > 0 ? $" · sigue{(running == 1 ? "" : "n")} {Count(running)}" : "";
+            Log.Info($"{AgentRules.DisplayName(kind)} ({where}): {conv.State} → {next} [{m.Event}]{still}");
             if (conv.State == TurnState.Working) conv.LastWorkingUtc = now;
             conv.State = next;
             conv.StateSinceUtc = now;
@@ -220,6 +247,7 @@ internal sealed class AgentTracker
         {
             bool working = false, waiting = false;
             var lastWork = DateTime.MinValue;
+            int subagents = 0;
 
             foreach (var conv in p.Conversations.Values)
             {
@@ -260,6 +288,16 @@ internal sealed class AgentTracker
                         conv.LastWorkingUtc = now;
                     }
                 }
+
+                // Subagents in the background go on after the main agent's Stop. One waiting for a permission
+                // leaves the conversation Waiting: like the main agent, that waits for the user, not for work.
+                int running = CountSubagents(p, conv, now, stale, hardCap);
+                subagents += running;
+                if (running > 0 && conv.State != TurnState.Waiting)
+                {
+                    working = true;
+                    conv.LastWorkingUtc = now;
+                }
                 waiting |= conv.State == TurnState.Waiting;
                 lastWork = Max(lastWork, conv.LastWorkingUtc);
             }
@@ -281,6 +319,7 @@ internal sealed class AgentTracker
             p.Grace = TimeSpan.FromMinutes(graceMinutes);
             p.Working = working;
             p.Waiting = waiting && !working;
+            p.Subagents = subagents;
             p.LastWorkUtc = lastWork;
 
             bool busy = working || (lastWork != DateTime.MinValue && now - lastWork < p.Grace);
@@ -290,17 +329,72 @@ internal sealed class AgentTracker
         }
     }
 
+    /// <summary>
+    /// Follows one subagent from SubagentStart to SubagentStop; its tool events show it's still alive.
+    /// Only SubagentStart opens one: a session open since before these hooks were installed fires no
+    /// SubagentStop, and a subagent opened from its tool events would never close.
+    /// </summary>
+    private static void TrackSubagent(Conversation conv, HookMessage m, DateTime now, string who)
+    {
+        if (string.IsNullOrEmpty(m.SubagentId) || string.IsNullOrEmpty(m.SubagentType)) return;
+        bool start = IsEvent(m.Event, "SubagentStart"), stop = IsEvent(m.Event, "SubagentStop");
+        if (!conv.Subagents.TryGetValue(m.SubagentId, out var s))
+        {
+            if (!start && !stop) return;
+            // A SubagentStop ahead of its own (late) SubagentStart is kept too, already finished, so the
+            // start can't open it afterwards.
+            s = new Subagent { Type = m.SubagentType, Done = true };
+            conv.Subagents[m.SubagentId] = s;
+        }
+        if (m.ClientTicks != 0 && m.ClientTicks < s.ClientTicks) return; // older than what we know of it
+        s.ClientTicks = Math.Max(s.ClientTicks, m.ClientTicks);
+        s.LastSeenUtc = now;
+
+        bool done = stop || (s.Done && !start); // after SubagentStop only a SubagentStart (resume) reopens it
+        if (done == s.Done) return;
+        s.Done = done;
+        int running = conv.Subagents.Values.Count(x => !x.Done);
+        Log.Info($"{who}: subagente {s.Type} {(done ? "terminó" : "empezó")} · {Count(running)} trabajando");
+    }
+
+    /// <summary>Running subagents of a conversation. Ends the ones that went silent, forgets old finished ones.</summary>
+    private static int CountSubagents(AgentProcess p, Conversation conv, DateTime now, TimeSpan stale, TimeSpan hardCap)
+    {
+        if (conv.Subagents.Count == 0) return 0;
+        int running = 0;
+        foreach (var (id, s) in conv.Subagents.ToList())
+        {
+            if (s.Done)
+            {
+                if (now - s.LastSeenUtc > FinishedSubagentMemory) conv.Subagents.Remove(id);
+                continue;
+            }
+            // Same rules as a turn: killed with its session, or a SubagentStop that never came.
+            var lastSign = Max(s.LastSeenUtc, p.LastCpuActiveUtc);
+            if (now - lastSign > stale || now - s.LastSeenUtc > hardCap)
+            {
+                conv.Subagents.Remove(id);
+                Log.Info($"{AgentRules.DisplayName(p.Kind)}: subagente {s.Type} sin señales, se da por terminado");
+                continue;
+            }
+            running++;
+        }
+        return running;
+    }
+
+    private static string Count(int subagents) => subagents == 1 ? "1 subagente" : $"{subagents} subagentes";
+
     private static TurnState? MapEvent(string evt, string? notificationType)
     {
         switch (evt.ToLowerInvariant())
         {
+            // SubagentStart / SubagentStop: see TrackSubagent.
             case "userpromptsubmit":
             case "userpromptexpansion":
             case "pretooluse":
             case "posttooluse":
             case "posttoolusefailure":
             case "posttoolbatch":
-            case "subagentstart":
             case "precompact":
             case "postcompact":
                 return TurnState.Working;

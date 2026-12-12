@@ -283,6 +283,7 @@ public partial class MainWindow : Window
         }
 
         string subtitle = a.Project ?? AgentLocation(a);
+        if (watched && a.Subagents > 0) subtitle += a.Subagents == 1 ? " · 1 subagente" : $" · {a.Subagents} subagentes";
         subtitle += a.Remote ? " · SSH" : a.HookDriven ? " · hooks" : a.Server ? " · sin hooks" : " · CPU";
         return new SessionRow
         {

@@ -1,8 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace VibeDoze.Hook
@@ -14,7 +15,8 @@ namespace VibeDoze.Hook
     /// </summary>
     internal static class Program
     {
-        private const int ParseBytes = 64 * 1024;
+        /// <summary>Kept for parsing: a SubagentStop carries the subagent's whole last message, which can be long.</summary>
+        private const int ParseBytes = 256 * 1024;
 
         private static int Main(string[] args)
         {
@@ -28,13 +30,17 @@ namespace VibeDoze.Hook
                 if (payload.Length == 0 && args.Length > 1 && args[args.Length - 1].TrimStart().StartsWith("{"))
                     payload = args[args.Length - 1];
 
+                var f = TopLevelStrings(payload);
                 string line = string.Join("\t",
                     "v2",
                     Clean(agent),
-                    Clean(Field(payload, "hook_event_name") ?? Field(payload, "type") ?? "unknown"),
-                    Clean(Field(payload, "session_id") ?? Field(payload, "thread-id")),
-                    Clean(Field(payload, "cwd")),
-                    Clean(Field(payload, "notification_type"))) + "\n";
+                    Clean(Get(f, "hook_event_name") ?? Get(f, "type") ?? "unknown"),
+                    Clean(Get(f, "session_id") ?? Get(f, "thread-id")),
+                    Clean(Get(f, "cwd")),
+                    Clean(Get(f, "notification_type")),
+                    // Only in events from a subagent (Claude Code): tells its work apart from the main agent's.
+                    Clean(Get(f, "agent_id")),
+                    Clean(Get(f, "agent_type"))) + "\n";
 
                 // Codex's elevated Windows sandbox runs hooks as a separate sandbox account but keeps the
                 // session's environment, so USERNAME still names the real user (and VibeDoze's pipe).
@@ -209,19 +215,108 @@ namespace VibeDoze.Hook
             return result;
         }
 
-        private static string Field(string json, string name)
+        private static string Get(Dictionary<string, string> fields, string name)
         {
-            if (string.IsNullOrEmpty(json)) return null;
-            var match = Regex.Match(json, "\"" + Regex.Escape(name) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
-            if (!match.Success) return null;
-            try
+            string value;
+            return fields.TryGetValue(name, out value) ? value : null;
+        }
+
+        /// <summary>
+        /// The root object's string properties. Nested values are skipped: a SubagentStop lists the session's other
+        /// subagents (background_tasks), each with its own agent_type. Tolerates a payload cut off at ParseBytes.
+        /// </summary>
+        internal static Dictionary<string, string> TopLevelStrings(string json)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            int i = string.IsNullOrEmpty(json) ? -1 : json.IndexOf('{');
+            if (i < 0) return result;
+            i++;
+            int depth = 1;
+            bool expectKey = true;
+            string key = null;
+            while (i < json.Length)
             {
-                return Regex.Unescape(match.Groups[1].Value);
+                char c = json[i];
+                if (c == '"')
+                {
+                    bool keep = depth == 1;
+                    string s = ReadString(json, ref i, keep);
+                    if (s == null) break; // cut off
+                    if (keep)
+                    {
+                        if (expectKey) key = s;
+                        else if (key != null)
+                        {
+                            if (s.Length < 4096) result[key] = s;
+                            key = null;
+                        }
+                    }
+                    continue;
+                }
+                switch (c)
+                {
+                    case '{':
+                    case '[':
+                        depth++;
+                        break;
+                    case '}':
+                    case ']':
+                        if (--depth == 0) return result;
+                        break;
+                    case ':':
+                        if (depth == 1) expectKey = false;
+                        break;
+                    case ',':
+                        if (depth == 1)
+                        {
+                            expectKey = true;
+                            key = null;
+                        }
+                        break;
+                }
+                i++;
             }
-            catch
+            return result;
+        }
+
+        /// <summary>Reads the JSON string at json[i] (its opening quote) and leaves i after it. Null if it's cut off.</summary>
+        private static string ReadString(string json, ref int i, bool keep)
+        {
+            var text = keep ? new StringBuilder() : null;
+            i++;
+            while (i < json.Length)
             {
-                return match.Groups[1].Value;
+                char c = json[i++];
+                if (c == '"') return keep ? text.ToString() : string.Empty;
+                if (c != '\\')
+                {
+                    if (keep) text.Append(c);
+                    continue;
+                }
+                if (i >= json.Length) return null;
+                char e = json[i++];
+                if (e == 'u')
+                {
+                    int code;
+                    if (i + 4 > json.Length
+                        || !int.TryParse(json.Substring(i, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out code))
+                        return null;
+                    i += 4;
+                    if (keep) text.Append((char)code);
+                    continue;
+                }
+                if (!keep) continue;
+                switch (e)
+                {
+                    case 'n': text.Append('\n'); break;
+                    case 't': text.Append('\t'); break;
+                    case 'r': text.Append('\r'); break;
+                    case 'b': text.Append('\b'); break;
+                    case 'f': text.Append('\f'); break;
+                    default: text.Append(e); break; // \" \\ \/
+                }
             }
+            return null;
         }
 
         private static string Clean(string value) =>
