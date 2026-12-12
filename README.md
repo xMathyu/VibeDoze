@@ -69,8 +69,8 @@ Windows 11 oculta los iconos nuevos de la bandeja. Para fijar el de VibeDoze ve 
 ## Uso
 
 - **Clic izquierdo** en el icono abre el panel: estado, sesiones, *Mantener activa* y protecciones. Sigue el tema claro u oscuro de Windows.
-- **Clic derecho** abre los accesos rápidos: activar o pausar, Claude Code, Codex, tapa cerrada, *Mantener activa*, protección térmica, suspender ahora y salir.
-- **Ajustes** (en el pie del panel o en el menú) abre la ventana con todas las opciones, agrupadas en General, Agentes, Tapa y energía, Mantener activa, Protección y Actualizaciones.
+- **Clic derecho** activa o pausa VibeDoze, sin abrir ningún menú. En pausa, el icono se ve atenuado.
+- **Ajustes** (en el pie del panel) abre la ventana con todas las opciones, agrupadas en General, Agentes, Tapa y energía, Mantener activa, Protección y Actualizaciones.
 
 <p align="center">
   <img src="docs/settings-agents-light.png" width="640" alt="Ajustes: agentes y hooks">
