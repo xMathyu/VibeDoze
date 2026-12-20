@@ -123,6 +123,16 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
+                            <Border Style="{StaticResource VD.RowNext}">
+                                <DockPanel>
+                                    <ComboBox x:Name="LanguageCombo" DockPanel.Dock="Right" Width="200" Margin="12,0,0,0" VerticalAlignment="Center"
+                                              SelectionChanged="OnLanguageChanged" AutomationProperties.Name="Idioma" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Idioma" Style="{StaticResource VD.RowTitle}" />
+                                        <TextBlock Text="Por defecto, el idioma de Windows." Style="{StaticResource VD.Caption}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
 

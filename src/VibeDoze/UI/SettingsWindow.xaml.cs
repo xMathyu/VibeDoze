@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using VibeDoze.Core;
 
 namespace VibeDoze.UI;
@@ -14,6 +15,7 @@ public partial class SettingsWindow : Window
 {
     private static readonly int[] GraceOptions = { 0, 1, 2, 5, 10, 15 };
     private static readonly int[] BatteryOptions = { 5, 10, 15, 20, 30 };
+    private static readonly string[] LanguageOptions = { Loc.Auto, Loc.Spanish, Loc.English };
 
     private readonly Engine _engine;
     private readonly App _app;
@@ -27,6 +29,7 @@ public partial class SettingsWindow : Window
     internal SettingsWindow(Engine engine, App app)
     {
         InitializeComponent();
+        Localizer.Localize(this);
         _engine = engine;
         _app = app;
         Logo.Source = MainWindow.LoadLogo();
@@ -36,11 +39,13 @@ public partial class SettingsWindow : Window
 
         _engine.Updated += OnEngineUpdated;
         ThemeManager.Changed += ApplyTitleBar;
+        Loc.Changed += OnLanguageApplied;
         SourceInitialized += (_, _) => ApplyTitleBar();
         Closed += (_, _) =>
         {
             _engine.Updated -= OnEngineUpdated;
             ThemeManager.Changed -= ApplyTitleBar;
+            Loc.Changed -= OnLanguageApplied;
         };
         Render();
     }
@@ -72,6 +77,22 @@ public partial class SettingsWindow : Window
         if (IsVisible) Render();
     }
 
+    /// <summary>The interface language changed: the XAML texts, the combo entries and everything the code writes.</summary>
+    private void OnLanguageApplied()
+    {
+        Localizer.Localize(this);
+        _rendering = true;
+        try
+        {
+            RelabelCombos();
+        }
+        finally
+        {
+            _rendering = false;
+        }
+        Render();
+    }
+
     internal void RenderNow() => Render();
 
     // ───────────── Rendering ─────────────
@@ -97,16 +118,17 @@ public partial class SettingsWindow : Window
             SlashDarkSwitch.IsChecked = s.SlashOffWhileOpen;
             SlashDarkSwitch.IsEnabled = s.SlashWhileLidClosed;
             SlashPreviewButton.IsEnabled = !_engine.SlashPreviewing;
-            SlashPreviewButton.Content = _engine.SlashPreviewing ? "Mira la tapa…" : "Probar";
+            SlashPreviewButton.Content = _engine.SlashPreviewing ? Loc.T("Mira la tapa…", "Look at the lid…") : Loc.T("Probar", "Try it");
             ThermalSwitch.IsChecked = s.ThermalGuard;
             ThermalBatterySwitch.IsChecked = s.ThermalOnlyOnBattery;
             BatterySwitch.IsChecked = s.BatteryGuard;
             AutoUpdateSwitch.IsChecked = s.AutoUpdate;
 
+            Select(LanguageCombo, s.Language);
             Select(LidDoneAction, s.LidClosedDoneAction);
             Select(ThermalAction, s.ThermalAction);
-            Select(GraceCombo, s.FinishGraceMinutes, m => $"{m} min");
-            Select(BatteryCombo, s.BatteryMinPercent, pct => $"{pct} %");
+            Select(GraceCombo, s.FinishGraceMinutes, GraceLabel);
+            Select(BatteryCombo, s.BatteryMinPercent, Format.Percent);
             if (!ThresholdSlider.IsMouseCaptureWithin && !ThresholdSlider.IsKeyboardFocusWithin)
                 ThresholdSlider.Value = s.ThermalThresholdC;
             ThresholdText.Text = $"{(int)ThresholdSlider.Value} °C";
@@ -115,11 +137,11 @@ public partial class SettingsWindow : Window
             var agents = _engine.Agents;
             ClaudeInfo.Text = AgentSummary(AgentKind.Claude, agents);
             CodexInfo.Text = AgentSummary(AgentKind.Codex, agents);
-            OthersInfo.Text = string.IsNullOrWhiteSpace(s.OtherAgents) ? "Agrega nombres en Ajustes avanzados" : s.OtherAgents;
+            OthersInfo.Text = string.IsNullOrWhiteSpace(s.OtherAgents) ? Loc.T("Agrega nombres en Ajustes avanzados", "Add names in Advanced settings") : s.OtherAgents;
 
             LidNowText.Text = PowerController.DescribeCurrentLidAction();
-            LastActionText.Text = _engine.LastAction is { } last ? $"Última acción: {last}" : "Qué hizo VibeDoze y cuándo";
-            VersionText.Text = $"Versión {Updater.CurrentVersion}";
+            LastActionText.Text = _engine.LastAction is { } last ? Loc.T($"Última acción: {last}", $"Last action: {last}") : Loc.T("Qué hizo VibeDoze y cuándo", "What VibeDoze did and when");
+            VersionText.Text = Loc.T($"Versión {Updater.CurrentVersion}", $"Version {Updater.CurrentVersion}");
 
             RenderTimer();
             RenderThermal();
@@ -137,15 +159,15 @@ public partial class SettingsWindow : Window
     {
         var mine = agents.Where(a => a.Kind == kind).ToList();
         var local = mine.Where(a => !a.Remote).ToList(); // the detection below is this laptop's
-        string detection = _engine.HookSeen(kind) ? "detección por hooks"
-            : local.Count > 0 && local.All(a => a.Server) ? "sin hooks"
-            : "detección por CPU";
-        if (mine.Count == 0) return $"No está abierto · {detection}";
+        string detection = _engine.HookSeen(kind) ? Loc.T("detección por hooks", "detected by hooks")
+            : local.Count > 0 && local.All(a => a.Server) ? Loc.T("sin hooks", "no hooks")
+            : Loc.T("detección por CPU", "detected by CPU");
+        if (mine.Count == 0) return Loc.T($"No está abierto · {detection}", $"Not open · {detection}");
         int working = mine.Count(a => a.Working);
-        string open = mine.Count == 1 ? "1 sesión" : $"{mine.Count} sesiones";
+        string open = mine.Count == 1 ? Loc.T("1 sesión", "1 session") : Loc.T($"{mine.Count} sesiones", $"{mine.Count} sessions");
         int remote = mine.Count - local.Count;
-        if (remote > 0) open += remote == mine.Count ? " por SSH" : $" ({remote} por SSH)";
-        return working > 0 ? $"{open} · {working} trabajando · {detection}" : $"{open} · {detection}";
+        if (remote > 0) open += remote == mine.Count ? Loc.T(" por SSH", " over SSH") : Loc.T($" ({remote} por SSH)", $" ({remote} over SSH)");
+        return working > 0 ? Loc.T($"{open} · {working} trabajando · {detection}", $"{open} · {working} working · {detection}") : $"{open} · {detection}";
     }
 
     private void RenderRemote(IReadOnlyList<AgentProcess> agents)
@@ -162,38 +184,52 @@ public partial class SettingsWindow : Window
         string shown = s.RemoteToken.Length > 4 ? s.RemoteToken[..4] + "…" : "…";
         RemoteInstallText.Text = RemoteSetup.InstallCommand(port, shown);
         bool copied = DateTime.UtcNow < _copiedUntilUtc;
-        CopyTunnelButton.Content = copied && _copied == CopyTunnelButton ? "Copiado" : "Copiar";
-        CopyInstallButton.Content = copied && _copied == CopyInstallButton ? "Copiado" : "Copiar";
+        string copy = Loc.T("Copiar", "Copy"), done = Loc.T("Copiado", "Copied");
+        CopyTunnelButton.Content = copied && _copied == CopyTunnelButton ? done : copy;
+        CopyInstallButton.Content = copied && _copied == CopyInstallButton ? done : copy;
 
         int sessions = agents.Count(a => a.Remote);
-        string open = sessions switch { 0 => string.Empty, 1 => "1 sesión · ", _ => $"{sessions} sesiones · " };
-        var (text, dot) = remote.Error is { } error ? ($"{error}. Cambia RemotePort en Ajustes avanzados.", "VD.Red")
-            : remote.ListeningPort is null ? ("Iniciando…", "VD.Dim")
-            : remote.LastContactUtc is { } last ? ($"{open}último aviso de {remote.LastHost} {Format.Since(last)}", "VD.GreenDot")
-            : ($"Esperando al servidor · escuchando en 127.0.0.1:{remote.ListeningPort}", "VD.Orange");
+        string open = sessions switch
+        {
+            0 => string.Empty,
+            1 => Loc.T("1 sesión · ", "1 session · "),
+            _ => Loc.T($"{sessions} sesiones · ", $"{sessions} sessions · "),
+        };
+        var (text, dot) = remote.Error is { } error
+                ? (Loc.T($"{error}. Cambia RemotePort en Ajustes avanzados.", $"{error}. Change RemotePort in Advanced settings."), "VD.Red")
+            : remote.ListeningPort is null ? (Loc.T("Iniciando…", "Starting…"), "VD.Dim")
+            : remote.LastContactUtc is { } last
+                ? (Loc.T($"{open}último aviso de {remote.LastHost} {Format.Since(last)}", $"{open}last word from {remote.LastHost} {Format.Since(last)}"), "VD.GreenDot")
+            : (Loc.T($"Esperando al servidor · escuchando en 127.0.0.1:{remote.ListeningPort}",
+                $"Waiting for the server · listening on 127.0.0.1:{remote.ListeningPort}"), "VD.Orange");
         RemoteStatus.Text = text;
         RemoteDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dot);
-        RemoteFootnote.Text = $"Sin ~/.ssh/config, conéctate con ssh -R {port}:127.0.0.1:{port} usuario@servidor. " +
-                              "Si el SSH se corta, los avisos dejan de llegar y el turno se da por terminado a los " +
-                              $"{s.HookStaleMinutes} min. Con tmux en el servidor, el agente sigue aunque la laptop duerma.";
+        RemoteFootnote.Text = Loc.T(
+            $"Sin ~/.ssh/config, conéctate con ssh -R {port}:127.0.0.1:{port} usuario@servidor. " +
+            "Si el SSH se corta, los avisos dejan de llegar y el turno se da por terminado a los " +
+            $"{s.HookStaleMinutes} min. Con tmux en el servidor, el agente sigue aunque la laptop duerma.",
+            $"Without ~/.ssh/config, connect with ssh -R {port}:127.0.0.1:{port} user@server. " +
+            "If the SSH connection drops, the notices stop arriving and the turn counts as finished after " +
+            $"{s.HookStaleMinutes} min. With tmux on the server, the agent keeps going even if the laptop sleeps.");
     }
 
     private void RenderTimer()
     {
         if (_engine.KeepActiveUntilUtc is { } until)
         {
-            TimerTitle.Text = $"Activa · quedan {Format.Remaining(until - DateTime.UtcNow)}";
-            TimerSub.Text = $"Hasta las {until.ToLocalTime():HH:mm}, aunque Claude termine antes";
+            TimerTitle.Text = Loc.T($"Activa · quedan {Format.Remaining(until - DateTime.UtcNow)}", $"On · {Format.Remaining(until - DateTime.UtcNow)} left");
+            TimerSub.Text = Loc.T($"Hasta las {Format.Clock(until)}, aunque Claude termine antes",
+                $"Until {Format.Clock(until)}, even if Claude finishes earlier");
         }
         else if (_engine.KeepActive)
         {
-            TimerTitle.Text = "Activa · sin límite";
-            TimerSub.Text = "Hasta que Claude termine o la desactives";
+            TimerTitle.Text = Loc.T("Activa · sin límite", "On · no limit");
+            TimerSub.Text = Loc.T("Hasta que Claude termine o la desactives", "Until Claude finishes or you turn it off");
         }
         else
         {
-            TimerTitle.Text = "Desactivada";
-            TimerSub.Text = "Elige por cuánto tiempo, o sin límite hasta que Claude termine.";
+            TimerTitle.Text = Loc.T("Desactivada", "Off");
+            TimerSub.Text = Loc.T("Elige por cuánto tiempo, o sin límite hasta que Claude termine.", "Choose how long, or no limit until Claude finishes.");
         }
         ClearTimerButton.Visibility = _engine.KeepActive ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -204,14 +240,17 @@ public partial class SettingsWindow : Window
         var s = _engine.Settings;
         if (thermal.Available)
         {
-            string text = $"Ahora {ThermalMonitor.Format(thermal.TemperatureC ?? 0)} · máximo {ThermalMonitor.Format(thermal.MaxSeenC)} · sensor {thermal.SensorName}";
-            if (thermal.PassiveLimitPercent is < 100) text += $" · Windows baja la velocidad por calor ({thermal.PassiveLimitPercent:0} %)";
-            if (s.ThermalGuard && s.ThermalOnlyOnBattery && !_engine.OnBattery) text += " · en pausa: enchufada";
+            string now = ThermalMonitor.Format(thermal.TemperatureC ?? 0), max = ThermalMonitor.Format(thermal.MaxSeenC);
+            string text = Loc.T($"Ahora {now} · máximo {max} · sensor {thermal.SensorName}", $"Now {now} · max {max} · sensor {thermal.SensorName}");
+            if (thermal.PassiveLimitPercent is < 100)
+                text += Loc.T($" · Windows baja la velocidad por calor ({thermal.PassiveLimitPercent:0} %)",
+                    $" · Windows is slowing down due to heat ({thermal.PassiveLimitPercent:0}%)");
+            if (s.ThermalGuard && s.ThermalOnlyOnBattery && !_engine.OnBattery) text += Loc.T(" · en pausa: enchufada", " · paused: plugged in");
             ThermalInfo.Text = text;
         }
         else
         {
-            ThermalInfo.Text = "No se encontró un sensor de temperatura accesible en este equipo.";
+            ThermalInfo.Text = Loc.T("No se encontró un sensor de temperatura accesible en este equipo.", "No readable temperature sensor was found on this computer.");
         }
         ThermalOptions.IsEnabled = s.ThermalGuard;
         ThermalOptions.Opacity = s.ThermalGuard ? 1 : 0.45;
@@ -226,22 +265,24 @@ public partial class SettingsWindow : Window
             _integrationsCheckedUtc = DateTime.UtcNow;
         }
         var s = _engine.Settings;
+        string working = Loc.T("Funcionando", "Working"), remove = Loc.T("Quitar", "Remove"), retry = Loc.T("Reintentar", "Retry"),
+            turnOn = Loc.T("Activar", "Turn on"), otherLocation = Loc.T("Apunta a otra ubicación de VibeDoze", "Points to another VibeDoze location");
 
         var (claudeText, claudeButton, claudeDot) = _claudeStatus switch
         {
-            IntegrationStatus.Installed when s.ClaudeHooksVerified => ("Funcionando", "Quitar", "VD.GreenDot"),
-            IntegrationStatus.Installed => ("Instalado · se usa en las sesiones nuevas", "Quitar", "VD.GreenDot"),
-            IntegrationStatus.Outdated => ("Apunta a otra ubicación de VibeDoze", "Reparar", "VD.Orange"),
-            IntegrationStatus.Error => ("No se pudo leer ~/.claude/settings.json", "Reintentar", "VD.Red"),
-            _ => ("No instalado · se usa la CPU", "Activar", "VD.Dim"),
+            IntegrationStatus.Installed when s.ClaudeHooksVerified => (working, remove, "VD.GreenDot"),
+            IntegrationStatus.Installed => (Loc.T("Instalado · se usa en las sesiones nuevas", "Installed · used by new sessions"), remove, "VD.GreenDot"),
+            IntegrationStatus.Outdated => (otherLocation, Loc.T("Reparar", "Repair"), "VD.Orange"),
+            IntegrationStatus.Error => (Loc.T("No se pudo leer ~/.claude/settings.json", "Couldn't read ~/.claude/settings.json"), retry, "VD.Red"),
+            _ => (Loc.T("No instalado · se usa la CPU", "Not installed · CPU is used"), turnOn, "VD.Dim"),
         };
         var (codexText, codexButton, codexDot) = _codexStatus switch
         {
-            IntegrationStatus.Installed when s.CodexHooksVerified => ("Funcionando", "Quitar", "VD.GreenDot"),
-            IntegrationStatus.Installed => ("Apruébalos en Codex con /hooks", "Quitar", "VD.Orange"),
-            IntegrationStatus.Outdated => ("Apunta a otra ubicación de VibeDoze", "Reparar", "VD.Orange"),
-            IntegrationStatus.Error => ("No se pudo leer ~/.codex/hooks.json", "Reintentar", "VD.Red"),
-            _ => ("No instalado · la extensión los necesita", "Activar", "VD.Dim"),
+            IntegrationStatus.Installed when s.CodexHooksVerified => (working, remove, "VD.GreenDot"),
+            IntegrationStatus.Installed => (Loc.T("Apruébalos en Codex con /hooks", "Approve them in Codex with /hooks"), remove, "VD.Orange"),
+            IntegrationStatus.Outdated => (otherLocation, Loc.T("Reparar", "Repair"), "VD.Orange"),
+            IntegrationStatus.Error => (Loc.T("No se pudo leer ~/.codex/hooks.json", "Couldn't read ~/.codex/hooks.json"), retry, "VD.Red"),
+            _ => (Loc.T("No instalado · la extensión los necesita", "Not installed · the extension needs them"), turnOn, "VD.Dim"),
         };
 
         ClaudeHookStatus.Text = claudeText;
@@ -257,21 +298,22 @@ public partial class SettingsWindow : Window
         var u = _app.Updater;
         VersionTitle.Text = $"VibeDoze {Updater.CurrentVersion}";
         if (u is null) return;
-        string latest = u.LatestVersion is { } v ? $"v{v}" : "la versión nueva";
-        string checkedAgo = u.LastCheckUtc is { } t ? $" · revisado {Format.Since(t)}" : string.Empty;
+        string latest = u.LatestVersion is { } v ? $"v{v}" : Loc.T("la versión nueva", "the new version");
+        string checkedAgo = u.LastCheckUtc is { } t ? Loc.T($" · revisado {Format.Since(t)}", $" · checked {Format.Since(t)}") : string.Empty;
         UpdateStatusText.Text = u.Status switch
         {
-            UpdateStatus.Checking => "Buscando actualizaciones…",
-            UpdateStatus.Downloading => $"Descargando {latest}… {u.DownloadPercent ?? 0} %",
-            UpdateStatus.Ready when _engine.Settings.AutoUpdate => $"{latest} lista · se instala sola cuando ningún agente esté trabajando",
-            UpdateStatus.Ready => $"{latest} lista para instalar",
-            UpdateStatus.Available => $"Hay una versión nueva: {latest}",
-            UpdateStatus.UpToDate => $"Tienes la última versión{checkedAgo}",
-            UpdateStatus.Error => $"No se pudo actualizar: {u.Error}",
-            _ => "Revisa GitHub cada 6 horas",
+            UpdateStatus.Checking => Loc.T("Buscando actualizaciones…", "Checking for updates…"),
+            UpdateStatus.Downloading => Loc.T($"Descargando {latest}… {u.DownloadPercent ?? 0} %", $"Downloading {latest}… {u.DownloadPercent ?? 0}%"),
+            UpdateStatus.Ready when _engine.Settings.AutoUpdate => Loc.T($"{latest} lista · se instala sola cuando ningún agente esté trabajando",
+                $"{latest} ready · installs itself when no agent is working"),
+            UpdateStatus.Ready => Loc.T($"{latest} lista para instalar", $"{latest} ready to install"),
+            UpdateStatus.Available => Loc.T($"Hay una versión nueva: {latest}", $"A new version is out: {latest}"),
+            UpdateStatus.UpToDate => Loc.T($"Tienes la última versión{checkedAgo}", $"You have the latest version{checkedAgo}"),
+            UpdateStatus.Error => Loc.T($"No se pudo actualizar: {u.Error}", $"Couldn't update: {u.Error}"),
+            _ => Loc.T("Revisa GitHub cada 6 horas", "Checks GitHub every 6 hours"),
         };
         bool ready = u.Status == UpdateStatus.Ready;
-        UpdateButton.Content = ready ? $"Actualizar a {latest}" : "Buscar ahora";
+        UpdateButton.Content = ready ? Loc.T($"Actualizar a {latest}", $"Update to {latest}") : Loc.T("Buscar ahora", "Check now");
         UpdateButton.Style = (Style)FindResource(ready ? "VD.CapsuleAccent" : "VD.CapsuleFill");
         UpdateButton.Height = 30;
         UpdateButton.IsEnabled = !u.Busy;
@@ -282,6 +324,15 @@ public partial class SettingsWindow : Window
     private void OnChanged(object sender, RoutedEventArgs e) => Commit();
 
     private void OnComboChanged(object sender, SelectionChangedEventArgs e) => Commit();
+
+    private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_rendering || LanguageCombo.SelectedItem is not ComboBoxItem { Tag: string language }) return;
+        if (language == _engine.Settings.Language) return;
+        _engine.Settings.Language = language;
+        // After the drop-down closes: the whole window is relabelled, this combo included.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(_engine.SaveSettings));
+    }
 
     private void Commit()
     {
@@ -448,15 +499,50 @@ public partial class SettingsWindow : Window
 
     private void FillCombos()
     {
+        foreach (string language in LanguageOptions)
+            LanguageCombo.Items.Add(new ComboBoxItem { Content = LanguageLabel(language), Tag = language });
+
         foreach (var combo in new[] { LidDoneAction, ThermalAction })
             foreach (var action in Enum.GetValues<SystemAction>())
                 combo.Items.Add(new ComboBoxItem { Content = Engine.ActionName(action), Tag = action });
 
         foreach (int m in GraceOptions)
-            GraceCombo.Items.Add(new ComboBoxItem { Content = m == 0 ? "Sin margen" : $"{m} min", Tag = m });
+            GraceCombo.Items.Add(new ComboBoxItem { Content = GraceLabel(m), Tag = m });
         foreach (int pct in BatteryOptions)
-            BatteryCombo.Items.Add(new ComboBoxItem { Content = $"{pct} %", Tag = pct });
+            BatteryCombo.Items.Add(new ComboBoxItem { Content = Format.Percent(pct), Tag = pct });
     }
+
+    /// <summary>The combo entries in the new language (their values stay; the selection box is refreshed too).</summary>
+    private void RelabelCombos()
+    {
+        foreach (var combo in new[] { LanguageCombo, LidDoneAction, ThermalAction, GraceCombo, BatteryCombo })
+        {
+            foreach (ComboBoxItem item in combo.Items)
+            {
+                item.Content = item.Tag switch
+                {
+                    string language => LanguageLabel(language),
+                    SystemAction action => Engine.ActionName(action),
+                    int value when combo == BatteryCombo => Format.Percent(value),
+                    int value => GraceLabel(value),
+                    _ => item.Content,
+                };
+            }
+            var selected = combo.SelectedItem;
+            combo.SelectedItem = null;
+            combo.SelectedItem = selected;
+        }
+    }
+
+    /// <summary>Spanish and English in their own language; "auto" says which one Windows gives.</summary>
+    private static string LanguageLabel(string language) => language switch
+    {
+        Loc.Spanish => "Español",
+        Loc.English => "English",
+        _ => Loc.T("Automático", "Automatic") + (Loc.SystemLanguage == Loc.Spanish ? " (Español)" : " (English)"),
+    };
+
+    private static string GraceLabel(int minutes) => minutes == 0 ? Loc.T("Sin margen", "No margin") : $"{minutes} min";
 
     /// <param name="label">Label for a value edited in settings.json that isn't one of the presets.</param>
     private static void Select<T>(ComboBox combo, T value, Func<T, string>? label = null)

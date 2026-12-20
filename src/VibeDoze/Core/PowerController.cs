@@ -382,16 +382,16 @@ internal sealed class PowerController : IDisposable
 
     public static string DescribeCurrentLidAction()
     {
-        if (GetActiveScheme() is not { } scheme || !TryReadLid(scheme, out var ac, out var dc)) return "desconocida";
-        return ac == dc ? LidName(ac) : $"{LidName(ac)} (enchufada) / {LidName(dc)} (batería)";
+        if (GetActiveScheme() is not { } scheme || !TryReadLid(scheme, out var ac, out var dc)) return Loc.T("desconocida", "unknown");
+        return ac == dc ? LidName(ac) : Loc.T($"{LidName(ac)} (enchufada) / {LidName(dc)} (batería)", $"{LidName(ac)} (plugged in) / {LidName(dc)} (battery)");
     }
 
     private static string LidName(uint v) => v switch
     {
-        0 => "No hacer nada",
-        1 => "Suspender",
-        2 => "Hibernar",
-        3 => "Apagar",
+        0 => Loc.T("No hacer nada", "Do nothing"),
+        1 => Loc.T("Suspender", "Sleep"),
+        2 => Loc.T("Hibernar", "Hibernate"),
+        3 => Loc.T("Apagar", "Shut down"),
         _ => v.ToString(),
     };
 
@@ -502,13 +502,13 @@ internal sealed class PowerController : IDisposable
             case SystemAction.Shutdown:
                 if (Native.ExitWindowsEx(Native.EWX_SHUTDOWN | Native.EWX_POWEROFF | Native.EWX_FORCEIFHUNG,
                         Native.SHTDN_REASON_FLAG_PLANNED))
-                    return "apagado";
+                    return Loc.T("apagado", "shut down");
                 Log.Warn($"ExitWindowsEx falló ({Marshal.GetLastWin32Error()}), suspendiendo en su lugar");
                 return Sleep(hwnd, displayOn, caps, idleArmed);
 
             case SystemAction.Hibernate:
                 if (caps.CanHibernate && Native.SetSuspendState(true, false, false))
-                    return "hibernación";
+                    return Loc.T("hibernación", "hibernate");
                 Log.Warn("Hibernación no disponible, suspendiendo en su lugar");
                 return Sleep(hwnd, displayOn, caps, idleArmed);
 
@@ -521,7 +521,7 @@ internal sealed class PowerController : IDisposable
     {
         if (!caps.ModernStandby)
         {
-            if (caps.S3 && Native.SetSuspendState(false, false, false)) return "suspensión";
+            if (caps.S3 && Native.SetSuspendState(false, false, false)) return Loc.T("suspensión", "sleep");
             Log.Info($"SetSuspendState(sleep) falló ({Marshal.GetLastWin32Error()})");
         }
 
@@ -531,13 +531,13 @@ internal sealed class PowerController : IDisposable
         if (displayOn && hwnd != IntPtr.Zero)
         {
             Native.SendMessage(hwnd, Native.WM_SYSCOMMAND, new IntPtr(Native.SC_MONITORPOWER), new IntPtr(2));
-            return "suspensión (pantalla apagada)";
+            return Loc.T("suspensión (pantalla apagada)", "sleep (screen off)");
         }
-        if (idleArmed) return "suspensión (Windows entra en reposo en ~1 min)";
+        if (idleArmed) return Loc.T("suspensión (Windows entra en reposo en ~1 min)", "sleep (Windows goes to standby in ~1 min)");
 
         if (caps.CanHibernate && Native.SetSuspendState(true, false, false))
-            return "hibernación (no se pudo suspender)";
-        return "sin acción: el equipo no permitió suspender ni hibernar";
+            return Loc.T("hibernación (no se pudo suspender)", "hibernate (sleep wasn't possible)");
+        return Loc.T("sin acción: el equipo no permitió suspender ni hibernar", "no action: the computer didn't allow sleep or hibernate");
     }
 
     public void Dispose()

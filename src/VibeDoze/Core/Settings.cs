@@ -15,6 +15,8 @@ public sealed class AppSettings
     // ── General ──
     public bool Enabled { get; set; } = true;
     public bool ShowNotifications { get; set; } = true;
+    /// <summary>Interface language: "auto" (the Windows display language), "es" or "en".</summary>
+    public string Language { get; set; } = Loc.Auto;
     /// <summary>Check GitHub Releases, download new versions and install them when no agent is working.</summary>
     public bool AutoUpdate { get; set; } = true;
     /// <summary>"owner/repo" whose GitHub Releases provide updates.</summary>
@@ -125,6 +127,7 @@ internal static class SettingsStore
         s.HookStaleMinutes = Math.Clamp(s.HookStaleMinutes, 2, 240);
         s.HookHardCapMinutes = Math.Clamp(s.HookHardCapMinutes, 10, 480);
         s.OtherAgents ??= string.Empty;
+        s.Language = Loc.Normalize(s.Language);
         if (s.RemotePort is < 1024 or > 65535) s.RemotePort = RemoteSetup.DefaultPort;
         if (s.RemoteToken is null || s.RemoteToken.Any(c => !char.IsAsciiLetterOrDigit(c))) s.RemoteToken = string.Empty; // remade on use
         if (string.IsNullOrWhiteSpace(s.UpdateRepository) || s.UpdateRepository.Count(c => c == '/') != 1)

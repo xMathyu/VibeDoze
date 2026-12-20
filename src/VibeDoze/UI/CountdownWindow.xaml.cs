@@ -18,6 +18,7 @@ public partial class CountdownWindow : Window
     internal CountdownWindow(Engine engine, PendingAction pending, bool preview = false)
     {
         InitializeComponent();
+        Localizer.Localize(this);
         _engine = engine;
         _pending = pending;
         _preview = preview;
@@ -25,25 +26,36 @@ public partial class CountdownWindow : Window
 
         bool thermal = pending.Source == ActionSource.Thermal;
         Ring.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, thermal ? "VD.Red" : "VD.Orange");
-        TitleText.Text = (thermal, pending.Action) switch
-        {
-            (true, SystemAction.Hibernate) => "Hibernar por temperatura",
-            (true, SystemAction.Shutdown) => "Apagar por temperatura",
-            (true, _) => "Suspender por temperatura",
-            (_, SystemAction.Hibernate) => "La laptop va a hibernar",
-            (_, SystemAction.Shutdown) => "La laptop se apagará",
-            _ => "La laptop se suspenderá",
-        };
         Reason.Text = pending.Reason;
-        NowButton.Content = $"{Engine.ActionName(pending.Action)} ahora";
-        CancelButton.Content = thermal ? "Ignorar 15 min" : "Cancelar";
+        SetLabels();
 
         if (!preview)
         {
             _engine.Updated += Tick;
-            Closed += (_, _) => _engine.Updated -= Tick;
+            Loc.Changed += SetLabels;
+            Closed += (_, _) =>
+            {
+                _engine.Updated -= Tick;
+                Loc.Changed -= SetLabels;
+            };
         }
         Tick();
+    }
+
+    private void SetLabels()
+    {
+        bool thermal = _pending.Source == ActionSource.Thermal;
+        TitleText.Text = (thermal, _pending.Action) switch
+        {
+            (true, SystemAction.Hibernate) => Loc.T("Hibernar por temperatura", "Hibernating due to heat"),
+            (true, SystemAction.Shutdown) => Loc.T("Apagar por temperatura", "Shutting down due to heat"),
+            (true, _) => Loc.T("Suspender por temperatura", "Sleeping due to heat"),
+            (_, SystemAction.Hibernate) => Loc.T("La laptop va a hibernar", "The laptop will hibernate"),
+            (_, SystemAction.Shutdown) => Loc.T("La laptop se apagará", "The laptop will shut down"),
+            _ => Loc.T("La laptop se suspenderá", "The laptop will sleep"),
+        };
+        NowButton.Content = Loc.T($"{Engine.ActionName(_pending.Action)} ahora", $"{Engine.ActionName(_pending.Action)} now");
+        CancelButton.Content = thermal ? Loc.T("Ignorar 15 min", "Ignore 15 min") : Loc.T("Cancelar", "Cancel");
     }
 
     private void Tick()

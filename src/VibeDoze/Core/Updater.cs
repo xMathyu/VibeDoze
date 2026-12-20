@@ -64,14 +64,14 @@ internal sealed class Updater
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             using var response = await Http.SendAsync(request).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException($"GitHub respondió {(int)response.StatusCode}");
+                throw new InvalidOperationException(Loc.T($"GitHub respondió {(int)response.StatusCode}", $"GitHub answered {(int)response.StatusCode}"));
 
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
             var root = doc.RootElement;
             string tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
             ReleaseUrl = root.TryGetProperty("html_url", out var url) ? url.GetString() : null;
             if (!Version.TryParse(tag.TrimStart('v', 'V'), out var parsed))
-                throw new InvalidOperationException($"Versión no reconocida: {tag}");
+                throw new InvalidOperationException(Loc.T($"Versión no reconocida: {tag}", $"Unrecognized version: {tag}"));
             var latest = Normalize(parsed);
             LatestVersion = latest;
 
@@ -102,7 +102,8 @@ internal sealed class Updater
                     assets[name] = link;
             }
             if (!assets.TryGetValue("VibeDoze.exe.sha256", out var shaUrl))
-                throw new InvalidOperationException("La versión publicada no trae VibeDoze.exe.sha256; no se instala sin verificar");
+                throw new InvalidOperationException(Loc.T("La versión publicada no trae VibeDoze.exe.sha256; no se instala sin verificar",
+                    "The published version has no VibeDoze.exe.sha256; it isn't installed without checking it"));
 
             string expected = (await Http.GetStringAsync(shaUrl).ConfigureAwait(false))
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[0].Trim().ToLowerInvariant();
@@ -126,7 +127,7 @@ internal sealed class Updater
                 await DownloadAsync(zipUrl!, zip).ConfigureAwait(false);
                 using (var archive = ZipFile.OpenRead(zip))
                 {
-                    var entry = archive.GetEntry("VibeDoze.exe") ?? throw new InvalidDataException("VibeDoze.zip no contiene VibeDoze.exe");
+                    var entry = archive.GetEntry("VibeDoze.exe") ?? throw new InvalidDataException(Loc.T("VibeDoze.zip no contiene VibeDoze.exe", "VibeDoze.zip doesn't contain VibeDoze.exe"));
                     entry.ExtractToFile(part, overwrite: true);
                 }
                 File.Delete(zip);
@@ -137,13 +138,13 @@ internal sealed class Updater
             }
             else
             {
-                throw new InvalidOperationException("La versión publicada no trae VibeDoze.exe");
+                throw new InvalidOperationException(Loc.T("La versión publicada no trae VibeDoze.exe", "The published version has no VibeDoze.exe"));
             }
 
             if (await HashAsync(part).ConfigureAwait(false) != expected)
             {
                 File.Delete(part);
-                throw new InvalidDataException("La descarga no coincide con su SHA-256; se descartó");
+                throw new InvalidDataException(Loc.T("La descarga no coincide con su SHA-256; se descartó", "The download doesn't match its SHA-256; it was discarded"));
             }
 
             File.Move(part, target, overwrite: true);
@@ -153,7 +154,7 @@ internal sealed class Updater
         }
         catch (Exception ex)
         {
-            Error = ex is HttpRequestException or TaskCanceledException ? "sin conexión con GitHub" : ex.Message;
+            Error = ex is HttpRequestException or TaskCanceledException ? Loc.T("sin conexión con GitHub", "can't reach GitHub") : ex.Message;
             Status = UpdateStatus.Error;
             Log.Warn($"Actualización: {ex.Message}");
         }
@@ -172,17 +173,18 @@ internal sealed class Updater
         error = null;
         if (Status != UpdateStatus.Ready || ReadyExe is null || !File.Exists(ReadyExe))
         {
-            error = "No hay una actualización lista";
+            error = Loc.T("No hay una actualización lista", "No update is ready");
             return false;
         }
         if (!HookRelay.IsLightweight)
         {
-            error = "Falta VibeDoze.Hook.exe para instalar la actualización";
+            error = Loc.T("Falta VibeDoze.Hook.exe para instalar la actualización", "VibeDoze.Hook.exe is missing, so the update can't be installed");
             return false;
         }
         if (!IsWritable(Path.GetDirectoryName(AppPaths.ExePath)!))
         {
-            error = "No hay permiso para reemplazar el ejecutable en su carpeta; descarga la versión nueva a mano";
+            error = Loc.T("No hay permiso para reemplazar el ejecutable en su carpeta; descarga la versión nueva a mano",
+                "No permission to replace the exe in its folder; download the new version by hand");
             return false;
         }
         try

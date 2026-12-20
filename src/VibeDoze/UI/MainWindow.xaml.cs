@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     internal MainWindow(Engine engine, App app)
     {
         InitializeComponent();
+        Localizer.Localize(this);
         _engine = engine;
         _app = app;
         Logo.Source = LoadLogo();
@@ -43,6 +44,7 @@ public partial class MainWindow : Window
 
         _engine.Updated += OnEngineUpdated;
         ThemeManager.Changed += OnThemeChanged;
+        Loc.Changed += OnLanguageChanged;
         Deactivated += (_, _) => HideFlyout();
         PreviewKeyDown += (_, e) =>
         {
@@ -82,6 +84,7 @@ public partial class MainWindow : Window
         }
         _engine.Updated -= OnEngineUpdated;
         ThemeManager.Changed -= OnThemeChanged;
+        Loc.Changed -= OnLanguageChanged;
         base.OnClosing(e);
     }
 
@@ -137,6 +140,13 @@ public partial class MainWindow : Window
         if (IsVisible) Render();
     }
 
+    private void OnLanguageChanged()
+    {
+        Localizer.Localize(this);
+        _sessionSignature = string.Empty;
+        if (IsVisible) Render();
+    }
+
     // ───────────── Rendering ─────────────
 
     internal void RenderNow() => Render();
@@ -148,7 +158,7 @@ public partial class MainWindow : Window
         {
             var s = _engine.Settings;
             EnabledSwitch.IsChecked = s.Enabled;
-            EnabledText.Text = s.Enabled ? "Activo" : "En pausa";
+            EnabledText.Text = s.Enabled ? Loc.T("Activo", "On") : Loc.T("En pausa", "Paused");
 
             RenderStatus();
             RenderTiles();
@@ -182,12 +192,12 @@ public partial class MainWindow : Window
         OrbCup.SetResourceReference(CupIcon.ForegroundProperty, fg);
         OrbCup.Steaming = _engine.Mode is EngineMode.Awake or EngineMode.Countdown;
 
-        LidChip.Text = _engine.LidClosed ? "Tapa cerrada" : "Tapa abierta";
-        TempChip.Text = _engine.Thermal.TemperatureC is { } t ? ThermalMonitor.Format(t) : "Sin sensor";
+        LidChip.Text = _engine.LidClosed ? Loc.T("Tapa cerrada", "Lid closed") : Loc.T("Tapa abierta", "Lid open");
+        TempChip.Text = _engine.Thermal.TemperatureC is { } t ? ThermalMonitor.Format(t) : Loc.T("Sin sensor", "No sensor");
         if (_engine.BatteryPercent is { } pct)
         {
             BatteryChipBorder.Visibility = Visibility.Visible;
-            BatteryChip.Text = $"{pct} %" + (_engine.OnBattery ? string.Empty : " · enchufada");
+            BatteryChip.Text = Format.Percent(pct) + (_engine.OnBattery ? string.Empty : Loc.T(" · enchufada", " · plugged in"));
         }
         else
         {
@@ -212,20 +222,20 @@ public partial class MainWindow : Window
 
         ClaudeTileSub.Text = TileSummary(AgentKind.Claude, agents, s.WatchClaude);
         CodexTileSub.Text = TileSummary(AgentKind.Codex, agents, s.WatchCodex);
-        LidTileSub.Text = s.KeepRunningWithLidClosed ? "Sigue trabajando" : "Suspende normal";
-        ActiveTileSub.Text = !_engine.KeepActive ? "Pantalla y Teams"
-            : _engine.KeepActiveUntilUtc is { } until ? $"Hasta las {until.ToLocalTime():HH:mm}"
-            : "Sin límite";
+        LidTileSub.Text = s.KeepRunningWithLidClosed ? Loc.T("Sigue trabajando", "Keeps working") : Loc.T("Suspende normal", "Sleeps as usual");
+        ActiveTileSub.Text = !_engine.KeepActive ? Loc.T("Pantalla y Teams", "Screen and Teams")
+            : _engine.KeepActiveUntilUtc is { } until ? Loc.T($"Hasta las {Format.Clock(until)}", $"Until {Format.Clock(until)}")
+            : Loc.T("Sin límite", "No limit");
     }
 
     private static string TileSummary(AgentKind kind, IReadOnlyList<AgentProcess> agents, bool watched)
     {
-        if (!watched) return "Ignorado";
+        if (!watched) return Loc.T("Ignorado", "Ignored");
         var mine = agents.Where(a => a.Kind == kind).ToList();
-        if (mine.Count == 0) return "Sin abrir";
+        if (mine.Count == 0) return Loc.T("Sin abrir", "Not open");
         int working = mine.Count(a => a.Working);
-        if (working > 0) return working == 1 ? "1 trabajando" : $"{working} trabajando";
-        return mine.Count == 1 ? "1 sesión" : $"{mine.Count} sesiones";
+        if (working > 0) return Loc.T($"{working} trabajando", $"{working} working");
+        return mine.Count == 1 ? Loc.T("1 sesión", "1 session") : Loc.T($"{mine.Count} sesiones", $"{mine.Count} sessions");
     }
 
     private void RenderSessions()
@@ -244,9 +254,9 @@ public partial class MainWindow : Window
         SessionCount.Text = agents.Count switch
         {
             0 => string.Empty,
-            1 => "1 abierta",
-            _ when hidden > 0 => $"{agents.Count} abiertas · {hidden} más",
-            _ => $"{agents.Count} abiertas",
+            1 => Loc.T("1 abierta", "1 open"),
+            _ when hidden > 0 => Loc.T($"{agents.Count} abiertas · {hidden} más", $"{agents.Count} open · {hidden} more"),
+            _ => Loc.T($"{agents.Count} abiertas", $"{agents.Count} open"),
         };
         NoSessions.Visibility = agents.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -258,33 +268,37 @@ public partial class MainWindow : Window
         string dot;
         if (!watched)
         {
-            state = "Ignorado";
+            state = Loc.T("Ignorado", "Ignored");
             dot = "VD.Dim";
         }
         else if (a.Working)
         {
-            state = a.BusySinceUtc is { } since ? $"Trabajando · {Format.Remaining(now - since)}" : "Trabajando";
+            state = a.BusySinceUtc is { } since
+                ? Loc.T($"Trabajando · {Format.Remaining(now - since)}", $"Working · {Format.Remaining(now - since)}")
+                : Loc.T("Trabajando", "Working");
             dot = "VD.GreenDot";
         }
         else if (a.Waiting && a.Busy)
         {
-            state = "Espera tu permiso";
+            state = Loc.T("Espera tu permiso", "Needs your permission");
             dot = "VD.Orange";
         }
         else if (a.Busy)
         {
-            state = $"Terminó · {Format.Remaining(a.Grace - (now - a.LastWorkUtc))}";
+            state = Loc.T($"Terminó · {Format.Remaining(a.Grace - (now - a.LastWorkUtc))}",
+                $"Done · {Format.Remaining(a.Grace - (now - a.LastWorkUtc))}");
             dot = "VD.Accent";
         }
         else
         {
-            state = a.Waiting ? "Espera permiso" : "Inactivo";
+            state = a.Waiting ? Loc.T("Espera permiso", "Needs permission") : Loc.T("Inactivo", "Idle");
             dot = "VD.Dim";
         }
 
         string subtitle = a.Project ?? AgentLocation(a);
-        if (watched && a.Subagents > 0) subtitle += a.Subagents == 1 ? " · 1 subagente" : $" · {a.Subagents} subagentes";
-        subtitle += a.Remote ? " · SSH" : a.HookDriven ? " · hooks" : a.Server ? " · sin hooks" : " · CPU";
+        if (watched && a.Subagents > 0)
+            subtitle += a.Subagents == 1 ? Loc.T(" · 1 subagente", " · 1 subagent") : Loc.T($" · {a.Subagents} subagentes", $" · {a.Subagents} subagents");
+        subtitle += a.Remote ? " · SSH" : a.HookDriven ? " · hooks" : a.Server ? Loc.T(" · sin hooks", " · no hooks") : " · CPU";
         return new SessionRow
         {
             Title = $"{AgentRules.DisplayName(a.Kind)} · {a.Host}",
@@ -296,10 +310,10 @@ public partial class MainWindow : Window
 
     private static string AgentLocation(AgentProcess a)
     {
-        if (a.Remote) return "servidor";
+        if (a.Remote) return Loc.T("servidor", "server");
         if (a.ExePath is null) return $"PID {a.Pid}";
         var path = a.ExePath.ToLowerInvariant();
-        if (path.Contains(@"\extensions\")) return "extensión";
+        if (path.Contains(@"\extensions\")) return Loc.T("extensión", "extension");
         if (path.Contains("node.exe")) return "CLI (npm)";
         return "CLI";
     }
@@ -313,18 +327,19 @@ public partial class MainWindow : Window
 
         if (_engine.KeepActiveUntilUtc is { } until)
         {
-            TimerRemaining.Text = $"Quedan {Format.Remaining(until - DateTime.UtcNow)}";
-            TimerStatus.Text = $"Hasta las {until.ToLocalTime():HH:mm}, aunque Claude termine antes";
+            TimerRemaining.Text = Loc.T($"Quedan {Format.Remaining(until - DateTime.UtcNow)}", $"{Format.Remaining(until - DateTime.UtcNow)} left");
+            TimerStatus.Text = Loc.T($"Hasta las {Format.Clock(until)}, aunque Claude termine antes",
+                $"Until {Format.Clock(until)}, even if Claude finishes earlier");
         }
         else if (_engine.KeepActive)
         {
-            TimerRemaining.Text = "Activa";
-            TimerStatus.Text = "Sin límite: hasta que Claude termine o la apagues";
+            TimerRemaining.Text = Loc.T("Activa", "On");
+            TimerStatus.Text = Loc.T("Sin límite: hasta que Claude termine o la apagues", "No limit: until Claude finishes or you turn it off");
         }
         else
         {
             TimerRemaining.Text = string.Empty;
-            TimerStatus.Text = "Pantalla y Teams activos con F15, como Caffeine";
+            TimerStatus.Text = Loc.T("Pantalla y Teams activos con F15, como Caffeine", "Screen and Teams kept active with F15, like Caffeine");
         }
     }
 
@@ -334,13 +349,14 @@ public partial class MainWindow : Window
         ThermalSwitch.IsChecked = s.ThermalGuard;
         BatterySwitch.IsChecked = s.BatteryGuard;
 
-        string when = s.ThermalOnlyOnBattery ? "Con batería" : "Siempre";
+        string when = s.ThermalOnlyOnBattery ? Loc.T("Con batería", "On battery") : Loc.T("Siempre", "Always");
         ThermalSub.Text = !_engine.Thermal.Available
-            ? "Sin sensor de temperatura en este equipo"
+            ? Loc.T("Sin sensor de temperatura en este equipo", "No temperature sensor on this computer")
             : s.ThermalGuard && s.ThermalOnlyOnBattery && !_engine.OnBattery
-                ? $"En pausa: enchufada · límite {s.ThermalThresholdC} °C"
-                : $"{when} · al llegar a {s.ThermalThresholdC} °C";
-        BatterySub.Text = $"Deja de mantenerla despierta al {s.BatteryMinPercent} %";
+                ? Loc.T($"En pausa: enchufada · límite {s.ThermalThresholdC} °C", $"Paused: plugged in · limit {s.ThermalThresholdC} °C")
+                : Loc.T($"{when} · al llegar a {s.ThermalThresholdC} °C", $"{when} · at {s.ThermalThresholdC} °C");
+        BatterySub.Text = Loc.T($"Deja de mantenerla despierta al {Format.Percent(s.BatteryMinPercent)}",
+            $"Stops keeping it awake at {Format.Percent(s.BatteryMinPercent)}");
     }
 
     private void RenderUpdate()
@@ -348,7 +364,7 @@ public partial class MainWindow : Window
         var u = _app.Updater;
         bool ready = u is { Status: UpdateStatus.Ready, LatestVersion: not null };
         UpdateLink.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
-        if (ready) UpdateLinkText.Text = $"Actualizar a v{u!.LatestVersion}";
+        if (ready) UpdateLinkText.Text = Loc.T($"Actualizar a v{u!.LatestVersion}", $"Update to v{u!.LatestVersion}");
     }
 
     // ───────────── Input ─────────────

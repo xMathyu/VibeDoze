@@ -192,7 +192,7 @@ internal sealed class AgentTracker
             }
             else if (m.AgentPid == 0)
             {
-                p.Host = "desconocido";
+                p.Host = Loc.T("desconocido", "unknown");
             }
             _procs[key] = p;
         }

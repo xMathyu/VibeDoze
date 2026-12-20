@@ -146,7 +146,7 @@ internal static class AgentRules
     {
         AgentKind.Claude => "Claude Code",
         AgentKind.Codex => "Codex",
-        _ => "Agente",
+        _ => Loc.T("Agente", "Agent"),
     };
 }
 
@@ -242,6 +242,6 @@ internal static class HostDetector
             if (Shells.Contains(name)) viaShell = true;
             pid = parent.Pid;
         }
-        return viaShell ? "Terminal" : "Segundo plano";
+        return viaShell ? "Terminal" : Loc.T("Segundo plano", "Background");
     }
 }

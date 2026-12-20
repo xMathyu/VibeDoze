@@ -116,6 +116,7 @@ internal sealed class Engine : IDisposable
     public Engine()
     {
         Settings = SettingsStore.Load();
+        Loc.Apply(Settings.Language);
 
         // Crash recovery: a previous run may have left the lid override applied.
         var state = RuntimeStateStore.Load();
@@ -206,7 +207,7 @@ internal sealed class Engine : IDisposable
     public string? HoldReason { get; private set; }
     public PendingAction? Pending { get; private set; }
     public EngineMode Mode { get; private set; }
-    public string Headline { get; private set; } = "Iniciando…";
+    public string Headline { get; private set; } = Loc.T("Iniciando…", "Starting…");
     public string Detail { get; private set; } = string.Empty;
     public string? LastAction { get; private set; }
     public bool KeepingAwake => _power.KeepingAwake;
@@ -246,6 +247,8 @@ internal sealed class Engine : IDisposable
 
     public void SaveSettings()
     {
+        Settings.Language = Loc.Normalize(Settings.Language);
+        Loc.Apply(Settings.Language); // windows relabel themselves before the refresh below repaints them
         SyncRemote();
         SettingsStore.Save(Settings);
         LogThermalConfig();
@@ -317,7 +320,7 @@ internal sealed class Engine : IDisposable
     }
 
     public void SleepNow() =>
-        StartAction(SystemAction.Sleep, ActionSource.Manual, "Suspendida desde VibeDoze", DateTime.UtcNow);
+        StartAction(SystemAction.Sleep, ActionSource.Manual, Loc.T("Suspendida desde VibeDoze", "Put to sleep from VibeDoze"), DateTime.UtcNow);
 
     /// <summary>Plays each Slash pattern once with the lid open (Ajustes › Tapa › Probar).</summary>
     public void PreviewSlash()
@@ -514,7 +517,8 @@ internal sealed class Engine : IDisposable
         {
             _batteryHold = true;
             Log.Warn($"Batería al {pct}%: se deja de mantener despierta");
-            RaiseNotify("Batería baja", $"Batería al {pct}%. Dejo de mantener la laptop despierta.");
+            RaiseNotify(Loc.T("Batería baja", "Low battery"),
+                Loc.T($"Batería al {pct}%. Dejo de mantener la laptop despierta.", $"Battery at {pct}%. I'm no longer keeping the laptop awake."));
         }
         if (_batteryHold) want = false;
 
@@ -541,9 +545,9 @@ internal sealed class Engine : IDisposable
                 // The lid is closed and nobody is using an external screen: do what closing the lid would have done.
                 if (Bagged && Pending is null && HoldReason is null && !sessionEnding)
                 {
-                    string why = _batteryHold ? "Batería baja con la tapa cerrada"
-                        : _awakeForKeepActive ? "Terminó Mantener activa con la tapa cerrada"
-                        : "Los agentes terminaron con la tapa cerrada";
+                    string why = _batteryHold ? Loc.T("Batería baja con la tapa cerrada", "Low battery with the lid closed")
+                        : _awakeForKeepActive ? Loc.T("Terminó Mantener activa con la tapa cerrada", "Keep active ended with the lid closed")
+                        : Loc.T("Los agentes terminaron con la tapa cerrada", "The agents finished with the lid closed");
                     StartAction(Settings.LidClosedDoneAction, _batteryHold ? ActionSource.Battery : ActionSource.Finished, why, now);
                     UpdateHeadline(busy);
                     return;
@@ -566,8 +570,9 @@ internal sealed class Engine : IDisposable
             if ((hot || throttled) && Pending?.Source != ActionSource.Thermal && now - _thermalActedUtc >= ThermalRetry)
             {
                 string reason = hot
-                    ? $"Temperatura alta: {ThermalMonitor.Format(temp)}"
-                    : $"Windows limita el procesador al {_thermal.PassiveLimitPercent:0} % por calor";
+                    ? Loc.T($"Temperatura alta: {ThermalMonitor.Format(temp)}", $"High temperature: {ThermalMonitor.Format(temp)}")
+                    : Loc.T($"Windows limita el procesador al {_thermal.PassiveLimitPercent:0} % por calor",
+                        $"Windows is limiting the processor to {_thermal.PassiveLimitPercent:0}% due to heat");
                 Log.Warn($"{reason} ({temp:0.0} °C, límite {Settings.ThermalThresholdC} °C)");
                 StartAction(Settings.ThermalAction, ActionSource.Thermal, reason, Interactive ? now + ThermalCountdown : now);
             }
@@ -673,7 +678,7 @@ internal sealed class Engine : IDisposable
         var s = Settings;
         string config = !s.ThermalGuard
             ? "desactivada"
-            : $"{ActionName(s.ThermalAction).ToLowerInvariant()} al llegar a {s.ThermalThresholdC} °C, " +
+            : $"{LogName(s.ThermalAction)} al llegar a {s.ThermalThresholdC} °C, " +
               (s.ThermalOnlyOnBattery ? "solo con batería" : "también enchufada");
         if (config == _thermalConfigLogged) return;
         _thermalConfigLogged = config;
@@ -736,10 +741,10 @@ internal sealed class Engine : IDisposable
         // Stay out of the way until the user is back (lid opened / screen on / resumed by the user).
         HoldReason = p.Source switch
         {
-            ActionSource.Thermal => $"{ActionName(p.Action)} por temperatura alta",
-            ActionSource.Battery => $"{ActionName(p.Action)} por batería baja",
-            ActionSource.Finished => $"{ActionName(p.Action)} al terminar (tapa cerrada)",
-            _ => $"{ActionName(p.Action)} manual",
+            ActionSource.Thermal => Loc.T($"{ActionName(p.Action)} por temperatura alta", $"{ActionName(p.Action)} due to high temperature"),
+            ActionSource.Battery => Loc.T($"{ActionName(p.Action)} por batería baja", $"{ActionName(p.Action)} due to low battery"),
+            ActionSource.Finished => Loc.T($"{ActionName(p.Action)} al terminar (tapa cerrada)", $"{ActionName(p.Action)} when done (lid closed)"),
+            _ => Loc.T($"{ActionName(p.Action)} manual", $"Manual {ActionName(p.Action).ToLowerInvariant()}"),
         };
         _heldByWindowsSleep = false;
         StopKeepActiveCore(HoldReason.ToLowerInvariant()); // the laptop goes to sleep: no F15 waking it up again
@@ -749,8 +754,9 @@ internal sealed class Engine : IDisposable
         if (PowerController.IdleSleepBlocked) PowerController.RestoreIdleFromState();
 
         if (p.Source is ActionSource.Thermal or ActionSource.Battery)
-            RaiseNotify("VibeDoze", $"{p.Reason}. {ActionName(p.Action)} para proteger la laptop.");
-        Log.Info($"Ejecutando: {ActionName(p.Action)} — {p.Reason}");
+            RaiseNotify("VibeDoze", Loc.T($"{p.Reason}. {ActionName(p.Action)} para proteger la laptop.",
+                $"{p.Reason}. {ActionVerb(p.Action)} to protect the laptop."));
+        Log.Info($"Ejecutando: {LogName(p.Action)} — {p.Reason}");
         _slash.Release(TimeSpan.FromSeconds(1), keepDark: true); // the animation ends before suspending
         _sleepEscalation = p.Source == ActionSource.Thermal ? ThermalSleepEscalation : SleepEscalation;
         RunPowerAction(p.Action);
@@ -770,7 +776,7 @@ internal sealed class Engine : IDisposable
             try
             {
                 string how = PowerController.Perform(action, hwnd, displayOn, idleArmed);
-                LastAction = $"{DateTime.Now:HH:mm} · {how}";
+                LastAction = $"{Loc.Clock(DateTime.UtcNow)} · {how}";
                 Log.Info($"Acción de energía: {how}");
             }
             catch (Exception ex)
@@ -785,46 +791,50 @@ internal sealed class Engine : IDisposable
         if (!Settings.Enabled)
         {
             Mode = EngineMode.Paused;
-            Headline = "En pausa";
-            Detail = "VibeDoze no mantiene la laptop despierta ni cambia la tapa.";
+            Headline = Loc.T("En pausa", "Paused");
+            Detail = Loc.T("VibeDoze no mantiene la laptop despierta ni cambia la tapa.", "VibeDoze isn't keeping the laptop awake or changing the lid.");
         }
         else if (Pending is { } p)
         {
             Mode = EngineMode.Countdown;
             int seconds = Math.Max(0, (int)Math.Ceiling((p.ExecuteAtUtc - DateTime.UtcNow).TotalSeconds));
-            Headline = $"{ActionName(p.Action)} en {seconds} s";
+            Headline = Loc.T($"{ActionName(p.Action)} en {seconds} s", $"{ActionName(p.Action)} in {seconds} s");
             Detail = p.Reason;
         }
         else if (HoldReason is not null)
         {
             Mode = EngineMode.Held;
-            Headline = "En espera";
+            Headline = Loc.T("En espera", "On hold");
             Detail = _heldByWindowsSleep
-                ? $"{HoldReason}. Vuelvo a activarme cuando vuelvas a usar la laptop."
-                : $"{HoldReason}. Vuelvo a activarme cuando abras la tapa.";
+                ? Loc.T($"{HoldReason}. Vuelvo a activarme cuando vuelvas a usar la laptop.", $"{HoldReason}. I'll be back on when you use the laptop again.")
+                : Loc.T($"{HoldReason}. Vuelvo a activarme cuando abras la tapa.", $"{HoldReason}. I'll be back on when you open the lid.");
         }
         else if (_batteryHold)
         {
             Mode = EngineMode.Held;
-            Headline = "Batería baja";
-            Detail = $"Con {BatteryPercent}% no mantengo la laptop despierta. Conecta el cargador.";
+            Headline = Loc.T("Batería baja", "Low battery");
+            Detail = Loc.T($"Con {BatteryPercent}% no mantengo la laptop despierta. Conecta el cargador.",
+                $"At {BatteryPercent}% I don't keep the laptop awake. Plug in the charger.");
         }
         else if (_power.KeepingAwake)
         {
             Mode = EngineMode.Awake;
-            Headline = LidClosed ? "Trabajando con la tapa cerrada" : busy.Count == 0 ? "Manteniendo activa" : "Manteniendo despierta";
+            Headline = LidClosed ? Loc.T("Trabajando con la tapa cerrada", "Working with the lid closed")
+                : busy.Count == 0 ? Loc.T("Manteniendo activa", "Keeping active")
+                : Loc.T("Manteniendo despierta", "Keeping awake");
             Detail = busy.Count > 0 ? DescribeBusy(busy)
-                : KeepActiveUntilUtc is { } until ? $"Pantalla y Teams activos hasta las {until.ToLocalTime():HH:mm}"
-                : "Pantalla y Teams activos, sin límite de tiempo";
+                : KeepActiveUntilUtc is { } until
+                    ? Loc.T($"Pantalla y Teams activos hasta las {Loc.Clock(until)}", $"Screen and Teams active until {Loc.Clock(until)}")
+                : Loc.T("Pantalla y Teams activos, sin límite de tiempo", "Screen and Teams active, no time limit");
         }
         else
         {
             Mode = EngineMode.Idle;
-            Headline = "En reposo";
+            Headline = Loc.T("En reposo", "Idle");
             int watched = _tracker.Processes.Count(a => IsWatched(a.Kind));
             Detail = watched == 0
-                ? "Ningún agente abierto. Me activo cuando Claude Code o Codex trabajen."
-                : "Ningún agente está trabajando. Windows puede suspender normalmente.";
+                ? Loc.T("Ningún agente abierto. Me activo cuando Claude Code o Codex trabajen.", "No agents open. I kick in when Claude Code or Codex work.")
+                : Loc.T("Ningún agente está trabajando. Windows puede suspender normalmente.", "No agent is working. Windows can sleep as usual.");
         }
     }
 
@@ -832,25 +842,42 @@ internal sealed class Engine : IDisposable
     {
         var parts = busy
             .Select(a => a.Project is { } project
-                ? $"{AgentRules.DisplayName(a.Kind)} en {project} ({a.Host})"
+                ? Loc.T($"{AgentRules.DisplayName(a.Kind)} en {project} ({a.Host})", $"{AgentRules.DisplayName(a.Kind)} in {project} ({a.Host})")
                 : $"{AgentRules.DisplayName(a.Kind)} ({a.Host})")
             .Distinct()
             .ToList();
-        return parts.Count <= 2 ? string.Join(" · ", parts) : $"{parts[0]} y {parts.Count - 1} más";
+        return parts.Count <= 2 ? string.Join(" · ", parts) : Loc.T($"{parts[0]} y {parts.Count - 1} más", $"{parts[0]} and {parts.Count - 1} more");
     }
 
     private string PowerReason(IReadOnlyList<AgentProcess> busy)
     {
-        if (busy.Count == 0) return "VibeDoze: mantener activa";
+        if (busy.Count == 0) return Loc.T("VibeDoze: mantener activa", "VibeDoze: keep active");
         var kinds = busy.Select(a => AgentRules.DisplayName(a.Kind)).Distinct();
-        return $"VibeDoze: {string.Join(" y ", kinds)} trabajando";
+        return Loc.T($"VibeDoze: {string.Join(" y ", kinds)} trabajando", $"VibeDoze: {string.Join(" and ", kinds)} working");
     }
 
+    /// <summary>The action's name in the interface: "Suspender" / "Sleep", as a button or a menu entry.</summary>
     public static string ActionName(SystemAction action) => action switch
     {
-        SystemAction.Hibernate => "Hibernar",
-        SystemAction.Shutdown => "Apagar",
-        _ => "Suspender",
+        SystemAction.Hibernate => Loc.T("Hibernar", "Hibernate"),
+        SystemAction.Shutdown => Loc.T("Apagar", "Shut down"),
+        _ => Loc.T("Suspender", "Sleep"),
+    };
+
+    /// <summary>The action as the start of a sentence in English ("Going to sleep to protect the laptop").</summary>
+    private static string ActionVerb(SystemAction action) => action switch
+    {
+        SystemAction.Hibernate => "Hibernating",
+        SystemAction.Shutdown => "Shutting down",
+        _ => "Going to sleep",
+    };
+
+    /// <summary>The action's name in the log, which stays in Spanish.</summary>
+    private static string LogName(SystemAction action) => action switch
+    {
+        SystemAction.Hibernate => "hibernar",
+        SystemAction.Shutdown => "apagar",
+        _ => "suspender",
     };
 
     private void RaiseNotify(string title, string message)
@@ -1024,7 +1051,7 @@ internal sealed class Engine : IDisposable
         StopKeepActiveCore("Windows se suspende");
         if (!Settings.Enabled || HoldReason is not null) return; // paused, or a sleep of ours
         var now = DateTime.UtcNow;
-        HoldReason = "Suspendida desde Windows";
+        HoldReason = Loc.T("Suspendida desde Windows", "Put to sleep from Windows");
         _heldByWindowsSleep = true;
         _actionExecutedUtc = now; // only a screen turned on after this means the user is back
         Log.Info("Suspensión fuera de VibeDoze: no la mantengo despierta hasta que vuelvas");

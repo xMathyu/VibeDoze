@@ -14,7 +14,7 @@ internal static class Snapshot
     public static void Render(Engine engine, App app, string dir)
     {
         Directory.CreateDirectory(dir);
-        string theme = ThemeManager.AppsDark ? "dark" : "light";
+        string theme = (ThemeManager.AppsDark ? "dark" : "light") + (Loc.En ? "-en" : string.Empty);
 
         var panel = new MainWindow(engine, app);
         panel.RenderNow();
@@ -47,7 +47,7 @@ internal static class Snapshot
         {
             Action = SystemAction.Sleep,
             Source = ActionSource.Thermal,
-            Reason = "Temperatura alta: 82 °C",
+            Reason = Loc.T("Temperatura alta: 82 °C", "High temperature: 82 °C"),
             ExecuteAtUtc = now.AddSeconds(18),
             CreatedUtc = now.AddSeconds(-12),
         };

@@ -66,7 +66,7 @@ internal sealed class RemoteHookServer : IDisposable
             catch (SocketException ex)
             {
                 string error = ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied
-                    ? $"El puerto {port} está en uso"
+                    ? Loc.T($"El puerto {port} está en uso", $"Port {port} is in use")
                     : ex.Message;
                 if (Error != error) Log.Warn($"Sesiones por SSH: no se pudo escuchar en 127.0.0.1:{port} ({ex.SocketErrorCode})");
                 if (!ct.IsCancellationRequested) Error = error;
@@ -141,12 +141,13 @@ internal sealed class RemoteHookServer : IDisposable
         string route = segments.Length > 0 ? segments[0].ToLowerInvariant() : string.Empty;
 
         if (r.Method == "GET" && route is "" or "ping")
-            return (200, "VibeDoze: el túnel funciona.\n");
+            return (200, Loc.T("VibeDoze: el túnel funciona.\n", "VibeDoze: the tunnel works.\n"));
 
         if (r.Method == "GET" && route == "setup")
         {
             if (!Authorized(r.Query.GetValueOrDefault("token")))
-                return (403, "VibeDoze: token inválido. Copia el comando otra vez desde Ajustes › Agentes.\n");
+                return (403, Loc.T("VibeDoze: token inválido. Copia el comando otra vez desde Ajustes › Agentes.\n",
+                    "VibeDoze: invalid token. Copy the command again from Settings › Agents.\n"));
             return (200, RemoteSetup.Script(_port, _token));
         }
 
@@ -192,7 +193,7 @@ internal sealed class RemoteHookServer : IDisposable
     private static string CleanHost(string? host)
     {
         var clean = new string((host ?? string.Empty).Where(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_').Take(48).ToArray());
-        return clean.Length > 0 ? clean : "servidor";
+        return clean.Length > 0 ? clean : Loc.T("servidor", "server");
     }
 
     /// <summary>When the hook started on the server (date +%s%N), as FILETIME: async hooks can arrive out of order.</summary>
@@ -299,7 +300,18 @@ internal static class RemoteSetup
     public static string Script(int port, string token) => Template
         .Replace("\r\n", "\n")
         .Replace("__PORT__", port.ToString())
-        .Replace("__TOKEN__", token);
+        .Replace("__TOKEN__", token)
+        // Messages the script prints on the server, in the interface language (no quotes, $ or %, but the %s).
+        .Replace("__MSG_NO_PYTHON__", Loc.T("hace falta python3 para editar la configuración de los agentes.",
+            "python3 is needed to edit the agents' settings."))
+        .Replace("__DEFAULT_NAME__", Loc.T("servidor", "server"))
+        .Replace("__MSG_READ_FAILED__", Loc.T("no se pudo leer %s (%s); no se tocó.", "couldn't read %s (%s); left it untouched."))
+        .Replace("__MSG_REMOVED__", Loc.T("hooks quitados de %s", "hooks removed from %s"))
+        .Replace("__MSG_INSTALLED__", Loc.T("hooks instalados en %s", "hooks installed in %s"))
+        .Replace("__MSG_CODEX_APPROVE__", Loc.T("en Codex apruébalos una vez con /hooks.", "in Codex, approve them once with /hooks."))
+        .Replace("__MSG_UNINSTALLED__", Loc.T("listo, este servidor ya no avisa a tu laptop.", "done, this server no longer notifies your laptop."))
+        .Replace("__MSG_DONE_BEFORE__", Loc.T("listo. Las sesiones nuevas de Claude Code en", "done. New Claude Code sessions on"))
+        .Replace("__MSG_DONE_AFTER__", Loc.T("avisarán a tu laptop.", "will notify your laptop."));
 
     private const string Template = """
         #!/bin/sh
@@ -315,7 +327,7 @@ internal static class RemoteSetup
         if command -v python3 >/dev/null 2>&1; then PY=python3
         elif command -v python >/dev/null 2>&1; then PY=python
         else
-          echo "VibeDoze: hace falta python3 para editar la configuración de los agentes." >&2
+          echo "VibeDoze: __MSG_NO_PYTHON__" >&2
           exit 1
         fi
 
@@ -326,7 +338,7 @@ internal static class RemoteSetup
           cat > "$DIR/config" <<EOF
         VIBEDOZE_PORT=__PORT__
         VIBEDOZE_TOKEN=__TOKEN__
-        VIBEDOZE_NAME=${NAME:-servidor}
+        VIBEDOZE_NAME=${NAME:-__DEFAULT_NAME__}
         EOF
           chmod 600 "$DIR/config"
           cat > "$DIR/hook.sh" <<'EOF'
@@ -375,7 +387,7 @@ internal static class RemoteSetup
                     if text.strip():
                         data = json.loads(text, object_pairs_hook=collections.OrderedDict)
                 except ValueError as e:
-                    print("VibeDoze: no se pudo leer %s (%s); no se tocó." % (path, e))
+                    print("VibeDoze: __MSG_READ_FAILED__" % (path, e))
                     failed = True
                     continue
                 if not os.path.exists(path + ".vibedoze-backup"):
@@ -420,22 +432,22 @@ internal static class RemoteSetup
                     shutil.copymode(path, tmp)
                 os.rename(tmp, path)
             if action == "remove":
-                print("VibeDoze: hooks quitados de %s" % path)
+                print("VibeDoze: __MSG_REMOVED__" % path)
             else:
-                print("VibeDoze: hooks instalados en %s" % path)
+                print("VibeDoze: __MSG_INSTALLED__" % path)
                 if agent == "codex":
-                    print("VibeDoze: en Codex apruébalos una vez con /hooks.")
+                    print("VibeDoze: __MSG_CODEX_APPROVE__")
         sys.exit(1 if failed else 0)
         EOF
 
         if [ "$ACTION" = remove ]; then
           rm -rf "$DIR"
-          echo "VibeDoze: listo, este servidor ya no avisa a tu laptop."
+          echo "VibeDoze: __MSG_UNINSTALLED__"
         else
           . "$DIR/config"
           curl -s -m 3 -o /dev/null -H 'Expect:' -H "Authorization: Bearer $VIBEDOZE_TOKEN" \
             -H "X-VibeDoze-Host: $VIBEDOZE_NAME" --data '' "http://127.0.0.1:$VIBEDOZE_PORT/ping" || true
-          echo "VibeDoze: listo. Las sesiones nuevas de Claude Code en $VIBEDOZE_NAME avisarán a tu laptop."
+          echo "VibeDoze: __MSG_DONE_BEFORE__ $VIBEDOZE_NAME __MSG_DONE_AFTER__"
         fi
 
         """;

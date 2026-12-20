@@ -39,6 +39,7 @@ internal sealed class TrayIcon : IDisposable
 
         _engine.Updated += Refresh;
         ThemeManager.Changed += OnThemeChanged;
+        Loc.Changed += Refresh;
         Refresh();
     }
 
@@ -80,10 +81,11 @@ internal sealed class TrayIcon : IDisposable
         }
 
         var tip = "VibeDoze — " + _engine.Headline;
-        if (_engine.KeepActiveUntilUtc is { } until) tip += $"\nMantener activa: {Format.Remaining(until - DateTime.UtcNow)}";
-        if (_engine.Thermal.TemperatureC is { } t) tip += $"\nTemperatura: {ThermalMonitor.Format(t)}";
+        if (_engine.KeepActiveUntilUtc is { } until)
+            tip += Loc.T($"\nMantener activa: {Format.Remaining(until - DateTime.UtcNow)}", $"\nKeep active: {Format.Remaining(until - DateTime.UtcNow)}");
+        if (_engine.Thermal.TemperatureC is { } t) tip += Loc.T($"\nTemperatura: {ThermalMonitor.Format(t)}", $"\nTemperature: {ThermalMonitor.Format(t)}");
         // Last, so it's what gets cut if the tooltip is too long: a right click without a menu isn't what people expect.
-        tip += _engine.Settings.Enabled ? "\nClic derecho: pausar" : "\nClic derecho: activar";
+        tip += _engine.Settings.Enabled ? Loc.T("\nClic derecho: pausar", "\nRight-click: pause") : Loc.T("\nClic derecho: activar", "\nRight-click: turn on");
         if (tip.Length > 127) tip = tip[..127];
         if (tip != _tooltip)
         {
@@ -107,6 +109,7 @@ internal sealed class TrayIcon : IDisposable
         _disposed = true;
         _engine.Updated -= Refresh;
         ThemeManager.Changed -= OnThemeChanged;
+        Loc.Changed -= Refresh;
         _icon.Visible = false;
         _icon.Dispose();
         foreach (var icon in _icons.Values) icon.Dispose();

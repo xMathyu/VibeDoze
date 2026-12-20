@@ -161,7 +161,7 @@ internal abstract class HookIntegration
         var text = File.ReadAllText(FilePath);
         if (string.IsNullOrWhiteSpace(text)) return null;
         return JsonNode.Parse(text, documentOptions: ParseOptions) as JsonObject
-               ?? throw new InvalidDataException($"{FilePath} no contiene un objeto JSON");
+               ?? throw new InvalidDataException(Loc.T($"{FilePath} no contiene un objeto JSON", $"{FilePath} doesn't contain a JSON object"));
     }
 
     private void Save(JsonObject root)

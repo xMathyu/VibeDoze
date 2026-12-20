@@ -75,11 +75,13 @@ public partial class App : Application
         if (_args.Contains("--updated", StringComparer.OrdinalIgnoreCase))
         {
             Log.Info($"Actualizado a la versión {Updater.CurrentVersion}");
-            _tray.ShowBalloon("VibeDoze se actualizó", $"Ahora tienes la versión {Updater.CurrentVersion}.");
+            _tray.ShowBalloon(Loc.T("VibeDoze se actualizó", "VibeDoze was updated"),
+                Loc.T($"Ahora tienes la versión {Updater.CurrentVersion}.", $"You now have version {Updater.CurrentVersion}."));
         }
         else if (_args.Contains("--update-failed", StringComparer.OrdinalIgnoreCase))
         {
-            _tray.ShowBalloon("VibeDoze", "No se pudo instalar la actualización; sigues con la versión anterior.");
+            _tray.ShowBalloon("VibeDoze", Loc.T("No se pudo instalar la actualización; sigues con la versión anterior.",
+                "The update couldn't be installed; you're still on the previous version."));
         }
 
         bool firstRun = !_engine.Settings.FirstRunDone;
@@ -91,12 +93,16 @@ public partial class App : Application
         if (!_startHidden || firstRun) ShowPanel();
     }
 
-    /// <summary>"snapshot [folder] [light|dark]": run briefly, render the windows to PNG, restore everything, exit.</summary>
+    /// <summary>
+    /// "snapshot [folder] [light|dark] [es|en]": run briefly, render the windows to PNG, restore everything, exit.
+    /// The language only applies to this run (settings.json isn't touched).
+    /// </summary>
     private void StartSnapshot()
     {
         string dir = _args.Length > 1 ? _args[1] : Path.Combine(AppPaths.LocalDir, "snapshots");
         if (_args.Length > 2 && _args[2] is "dark" or "light") ThemeManager.Force(_args[2] == "dark");
         _engine = new Engine();
+        if (_args.Length > 3) Loc.Apply(_args[3]);
         _updater = new Updater(_engine.Settings);
         _engine.Start();
         var wait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
@@ -152,7 +158,7 @@ public partial class App : Application
         else
         {
             Log.Warn($"No se pudo instalar la actualización: {error}");
-            _tray?.ShowBalloon("VibeDoze", $"No se pudo instalar la actualización: {error}");
+            _tray?.ShowBalloon("VibeDoze", Loc.T($"No se pudo instalar la actualización: {error}", $"The update couldn't be installed: {error}"));
         }
     }
 
