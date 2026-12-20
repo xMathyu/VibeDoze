@@ -1,8 +1,12 @@
 # VibeDoze
 
+*[Read in English](README.en.md)*
+
 App de bandeja para Windows que **mantiene tu laptop despierta mientras Claude Code o Codex están trabajando**, aunque cierres la tapa, y la duerme sola cuando terminan. Incluye *Mantener activa*, que deja la pantalla encendida y tu estado de Teams en Disponible como Caffeine, y protección térmica y de batería, para que no se recaliente dentro de una funda.
 
 Funciona con la extensión de VS Code, Cursor, Windsurf, Antigravity, JetBrains y con cualquier terminal (CLI de `claude` o `codex`), y también con agentes instalados en un servidor al que entras por SSH, como una instancia EC2.
+
+La app está en español e inglés: arranca en el idioma de Windows y se cambia en *Ajustes → General → Idioma*.
 
 <p align="center">
   <img src="docs/panel-light.png" width="300" alt="Panel de VibeDoze en modo claro">
@@ -70,7 +74,7 @@ Windows 11 oculta los iconos nuevos de la bandeja. Para fijar el de VibeDoze ve 
 
 - **Clic izquierdo** en el icono abre el panel: estado, sesiones, *Mantener activa* y protecciones. Sigue el tema claro u oscuro de Windows.
 - **Clic derecho** activa o pausa VibeDoze, sin abrir ningún menú. En pausa, el icono se ve atenuado.
-- **Ajustes** (en el pie del panel) abre la ventana con todas las opciones, agrupadas en General, Agentes, Tapa y energía, Mantener activa, Protección y Actualizaciones.
+- **Ajustes** (en el pie del panel) abre la ventana con todas las opciones, agrupadas en General, Agentes, Tapa y energía, Mantener activa, Protección y Actualizaciones. El idioma de la interfaz está en *General → Idioma*.
 
 <p align="center">
   <img src="docs/settings-agents-light.png" width="640" alt="Ajustes: agentes y hooks">
@@ -175,6 +179,7 @@ Ajustes avanzados, solo editables en `settings.json` (*Ajustes → General → A
 
 | Clave | Por defecto | Qué hace |
 |---|---|---|
+| `Language` | `auto` | Idioma de la interfaz: `auto` (el de Windows), `es` o `en`. También en *Ajustes → General → Idioma* |
 | `CpuActiveThresholdPercent` | `1.5` | % de un núcleo que cuenta como "trabajando" |
 | `CpuOnlyMinGraceMinutes` | `5` | Margen mínimo cuando no hay hooks |
 | `HookStaleMinutes` | `10` | Turno sin señales (hooks ni CPU) → terminado |
@@ -194,7 +199,7 @@ VibeDoze.exe restore-lid           restaura la acción de la tapa, la suspensió
 VibeDoze.exe slash-preview         muestra las animaciones de la luz Slash (~13 s) y la deja como estaba
 VibeDoze.exe install-hooks [claude|codex|all]
 VibeDoze.exe uninstall-hooks [claude|codex|all]
-VibeDoze.exe snapshot [carpeta] [light|dark]
+VibeDoze.exe snapshot [carpeta] [light|dark] [es|en]
                                    guarda capturas PNG del panel, los ajustes, la cuenta regresiva y los iconos
 ```
 
@@ -228,6 +233,7 @@ src/VibeDoze/           App WPF (.NET 10, autocontenida)
   Core/Integrations.cs    instalar/quitar hooks de Claude Code y Codex; inicio con Windows
   Core/ThermalMonitor.cs  sensores térmicos ACPI (contadores PDH)
   Core/SlashLight.cs      animación de la barra Slash (ROG) por HID y su restauración
+  Core/Loc.cs             idioma de la interfaz (español / inglés)
   UI/                     panel, ajustes, cuenta regresiva, icono de bandeja, tema claro/oscuro
 scripts/make-icon.ps1   genera el icono de la app (Assets/VibeDoze.ico)
 docs/                   capturas del README (VibeDoze.exe snapshot)
