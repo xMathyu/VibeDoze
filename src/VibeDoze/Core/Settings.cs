@@ -34,6 +34,11 @@ public sealed class AppSettings
     public int RemotePort { get; set; } = RemoteSetup.DefaultPort;
     /// <summary>Secret the server's hook script sends with every event. Made the first time RemoteEnabled is on.</summary>
     public string RemoteToken { get; set; } = string.Empty;
+    /// <summary>Ask a Paperclip server on this laptop which of its agents are working (see PaperclipMonitor).</summary>
+    public bool PaperclipEnabled { get; set; } = false;
+    public int PaperclipPort { get; set; } = PaperclipMonitor.DefaultPort;
+    /// <summary>VibeDoze's key for Paperclip, encrypted for this Windows user. Made when the user approves the access.</summary>
+    public string PaperclipKey { get; set; } = string.Empty;
 
     // ── Lid ──
     public bool KeepRunningWithLidClosed { get; set; } = true;
@@ -130,6 +135,8 @@ internal static class SettingsStore
         s.Language = Loc.Normalize(s.Language);
         if (s.RemotePort is < 1024 or > 65535) s.RemotePort = RemoteSetup.DefaultPort;
         if (s.RemoteToken is null || s.RemoteToken.Any(c => !char.IsAsciiLetterOrDigit(c))) s.RemoteToken = string.Empty; // remade on use
+        if (s.PaperclipPort is < 1 or > 65535) s.PaperclipPort = PaperclipMonitor.DefaultPort;
+        s.PaperclipKey ??= string.Empty;
         if (string.IsNullOrWhiteSpace(s.UpdateRepository) || s.UpdateRepository.Count(c => c == '/') != 1)
             s.UpdateRepository = "xMathyu/VibeDoze";
         return s;

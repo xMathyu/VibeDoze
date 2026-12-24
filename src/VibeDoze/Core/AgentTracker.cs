@@ -16,6 +16,8 @@ internal sealed class Conversation
     public DateTime LastWorkingUtc { get; set; } = DateTime.MinValue;
     public long LastClientTicks { get; set; }
     public string? Cwd { get; set; }
+    /// <summary>A Paperclip run's last sign of life (see PaperclipRun.Sign).</summary>
+    public string? Sign { get; set; }
     /// <summary>Subagents by agent_id. They can keep working after the main agent ended its turn (background).</summary>
     public Dictionary<string, Subagent> Subagents { get; } = new();
 }
@@ -42,6 +44,8 @@ internal sealed class AgentProcess
     public bool Server { get; set; }
     /// <summary>Runs on a server reached over SSH (Host is its name): only its hooks reach us, no process or CPU.</summary>
     public bool Remote { get; set; }
+    /// <summary>The Paperclip company it works for. Its conversations are the runs Paperclip reported.</summary>
+    public string? Company { get; set; }
     public double CpuPercent { get; set; }
     public DateTime FirstSeenUtc { get; init; }
     /// <summary>When the process started (MinValue if unknown).</summary>
@@ -68,7 +72,7 @@ internal sealed class AgentProcess
     public DateTime LastWorkUtc { get; set; } = DateTime.MinValue;
     public TimeSpan Grace { get; set; }
 
-    public string? Project => Conversations.Values
+    public string? Project => Company ?? Conversations.Values
         .Where(c => !string.IsNullOrEmpty(c.Cwd))
         .OrderByDescending(c => c.LastEventUtc)
         .Select(c => Path.GetFileName(c.Cwd!.TrimEnd('\\', '/')))
@@ -147,7 +151,7 @@ internal sealed class AgentTracker
 
         foreach (var p in _procs.Values.ToList())
         {
-            if (seen.Contains(p.Key)) continue;
+            if (seen.Contains(p.Key) || p.Kind == AgentKind.Paperclip) continue; // see ApplyPaperclip
 
             // A hook reported a process that turned out to live inside another agent's tree: merge it.
             if (_aliases.TryGetValue(p.Key, out var rootKey) && _procs.TryGetValue(rootKey, out var root) && root != p)
@@ -170,6 +174,53 @@ internal sealed class AgentTracker
                 _procs.Remove(p.Key); // process exited
             }
         }
+    }
+
+    /// <summary>
+    /// The runs Paperclip has in progress right now. Each of its agents is one entry, and each run a conversation
+    /// that works until it's gone from the list.
+    /// </summary>
+    public void ApplyPaperclip(IReadOnlyList<PaperclipRun> runs, DateTime now)
+    {
+        foreach (var run in runs)
+        {
+            string key = $"paperclip:{run.AgentId}";
+            if (!_procs.TryGetValue(key, out var p))
+                _procs[key] = p = new AgentProcess { Key = key, Kind = AgentKind.Paperclip, FirstSeenUtc = now };
+            p.Host = run.Agent;
+            p.Company = run.Company;
+
+            bool isNew = !p.Conversations.TryGetValue(run.Id, out var conv);
+            if (conv is null) p.Conversations[run.Id] = conv = new Conversation { Id = run.Id, StateSinceUtc = now };
+            // Without signs to follow, Paperclip saying it runs is one. A silent run ends as a silent turn does (see
+            // Evaluate), and only a new sign brings it back.
+            if (!isNew && run.Sign is not null && run.Sign == conv.Sign) continue;
+            conv.Sign = run.Sign;
+            conv.LastEventUtc = now;
+            SetRunState(p, conv, TurnState.Working, now);
+        }
+
+        var listed = runs.Select(r => r.Id).ToHashSet();
+        foreach (var p in _procs.Values.Where(p => p.Kind == AgentKind.Paperclip).ToList())
+        {
+            foreach (var conv in p.Conversations.Values.Where(c => !listed.Contains(c.Id)).ToList())
+            {
+                SetRunState(p, conv, TurnState.Idle, now);
+                // An agent that goes from task to task never leaves the list: drop its old runs (past any grace).
+                if (now - conv.LastWorkingUtc > TimeSpan.FromHours(2)) p.Conversations.Remove(conv.Id);
+            }
+            // Kept until its grace ends, then forgotten: there's no process left to show.
+            if (!p.Busy && !p.Conversations.Keys.Any(listed.Contains)) _procs.Remove(p.Key);
+        }
+    }
+
+    private static void SetRunState(AgentProcess p, Conversation conv, TurnState next, DateTime now)
+    {
+        if (conv.State == next) return;
+        Log.Info($"Paperclip ({p.Host}): {conv.State} → {next}");
+        conv.State = next;
+        conv.StateSinceUtc = now;
+        conv.LastWorkingUtc = now;
     }
 
     public void OnHook(HookMessage m, DateTime now)
@@ -275,7 +326,8 @@ internal sealed class AgentTracker
                     // Interrupted (Esc fires no Stop), crashed, or ended with an error that fired no hook.
                     // CPU alone (dev servers, watchers left running) can't keep a turn alive forever: an active
                     // turn produces tool hooks well within the hard cap.
-                    if (now - lastSign > stale || now - conv.LastEventUtc > hardCap)
+                    // Paperclip itself says the run goes on, so its silence gets the whole hard cap (a long command).
+                    if ((now - lastSign > stale && p.Kind != AgentKind.Paperclip) || now - conv.LastEventUtc > hardCap)
                     {
                         conv.State = TurnState.Idle;
                         conv.StateSinceUtc = now;
@@ -305,7 +357,8 @@ internal sealed class AgentTracker
             // With its kind's hooks working, a process that hasn't reported yet (open since before VibeDoze
             // started) is idle: any turn would fire hooks. Its CPU proves nothing — an idle Claude Code left
             // open in a VS Code tab keeps using 1–4 % of a core.
-            p.HookDriven = p.HasHooks || hookKinds.Contains(p.Kind);
+            // Paperclip's word is as good as a hook.
+            p.HookDriven = p.HasHooks || hookKinds.Contains(p.Kind) || p.Kind == AgentKind.Paperclip;
             if (!p.HookDriven && !p.Server) // an app-server's CPU follows the editor, not turns
             {
                 // CPU-only detection: sustained CPU only (see SustainedCpuScans).

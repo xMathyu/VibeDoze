@@ -254,6 +254,33 @@
                     <TextBlock Style="{StaticResource VD.Caption}" Margin="4,8,0,0"
                                Text="Sin hooks, VibeDoze detecta el trabajo por uso de CPU, salvo en la extensión de Codex, que necesita hooks. Con hooks sabe exactamente cuándo empieza y termina cada respuesta." />
 
+                    <TextBlock Text="Paperclip" Style="{StaticResource VD.GroupTitle}" Margin="4,22,0,8" />
+                    <Border Style="{StaticResource VD.GroupCard}">
+                        <StackPanel>
+                            <Border Style="{StaticResource VD.Row}">
+                                <DockPanel>
+                                    <CheckBox x:Name="PaperclipSwitch" DockPanel.Dock="Right" Style="{StaticResource VD.Switch}" Margin="12,0,0,0" Click="OnChanged" AutomationProperties.Name="Vigilar Paperclip" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Vigilar Paperclip" Style="{StaticResource VD.RowTitle}" />
+                                        <TextBlock Text="Para los agentes de un Paperclip que corre en esta laptop, también dentro de WSL o Docker. VibeDoze le pregunta cuáles están trabajando." Style="{StaticResource VD.Caption}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="PaperclipRow" Style="{StaticResource VD.RowNext}">
+                                <DockPanel>
+                                    <Button x:Name="PaperclipButton" DockPanel.Dock="Right" Style="{StaticResource VD.CapsuleFill}" MinWidth="84" Margin="12,0,0,0" Click="OnPaperclipClick" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Estado" Style="{StaticResource VD.RowTitle}" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                            <Ellipse x:Name="PaperclipDot" Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="PaperclipStatusText" Style="{StaticResource VD.Caption}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="Agentes en un servidor (SSH)" Style="{StaticResource VD.GroupTitle}" Margin="4,22,0,8" />
                     <Border Style="{StaticResource VD.GroupCard}">
                         <StackPanel>

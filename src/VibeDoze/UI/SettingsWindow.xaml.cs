@@ -110,6 +110,7 @@ public partial class SettingsWindow : Window
             CodexSwitch.IsChecked = s.WatchCodex;
             OthersSwitch.IsChecked = s.WatchOthers;
             RemoteSwitch.IsChecked = s.RemoteEnabled;
+            PaperclipSwitch.IsChecked = s.PaperclipEnabled;
             LidSwitch.IsChecked = s.KeepRunningWithLidClosed;
             DisplaySwitch.IsChecked = s.KeepDisplayOn;
             SlashRow.Visibility = SlashLight.Present ? Visibility.Visible : Visibility.Collapsed;
@@ -146,6 +147,7 @@ public partial class SettingsWindow : Window
             RenderTimer();
             RenderThermal();
             RenderIntegrations();
+            RenderPaperclip(agents);
             RenderRemote(agents);
             RenderUpdates();
         }
@@ -168,6 +170,37 @@ public partial class SettingsWindow : Window
         int remote = mine.Count - local.Count;
         if (remote > 0) open += remote == mine.Count ? Loc.T(" por SSH", " over SSH") : Loc.T($" ({remote} por SSH)", $" ({remote} over SSH)");
         return working > 0 ? Loc.T($"{open} · {working} trabajando · {detection}", $"{open} · {working} working · {detection}") : $"{open} · {detection}";
+    }
+
+    private void RenderPaperclip(IReadOnlyList<AgentProcess> agents)
+    {
+        var paperclip = _engine.Paperclip;
+        PaperclipRow.Visibility = paperclip is null ? Visibility.Collapsed : Visibility.Visible;
+        if (paperclip is null) return;
+
+        int working = agents.Count(a => a.Kind == AgentKind.Paperclip && a.Working);
+        var (text, dot) = paperclip.Status switch
+        {
+            PaperclipStatus.Connected when working == 0 => (Loc.T("Conectado · ningún agente trabajando", "Connected · no agent working"), "VD.GreenDot"),
+            PaperclipStatus.Connected when working == 1 => (Loc.T("Conectado · 1 agente trabajando", "Connected · 1 agent working"), "VD.GreenDot"),
+            PaperclipStatus.Connected => (Loc.T($"Conectado · {working} agentes trabajando", $"Connected · {working} agents working"), "VD.GreenDot"),
+            PaperclipStatus.WaitingApproval => (Loc.T("Aprueba el acceso en el navegador", "Approve the access in the browser"), "VD.Orange"),
+            PaperclipStatus.NeedsLogin when paperclip.KeyRejected => (Loc.T("Ya no acepta la clave de VibeDoze", "It no longer accepts VibeDoze's key"), "VD.Red"),
+            PaperclipStatus.NeedsLogin => (Loc.T("Falta tu permiso para consultar a los agentes", "Needs your permission to check on the agents"), "VD.Orange"),
+            PaperclipStatus.NotRunning => (Loc.T($"No está abierto en 127.0.0.1:{paperclip.Port}", $"Not running on 127.0.0.1:{paperclip.Port}"), "VD.Dim"),
+            PaperclipStatus.Error => (Loc.T($"Error: {paperclip.Error}", $"Error: {paperclip.Error}"), "VD.Red"),
+            _ => (Loc.T("Iniciando…", "Starting…"), "VD.Dim"),
+        };
+        PaperclipStatusText.Text = text;
+        PaperclipDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dot);
+        PaperclipButton.Content = paperclip.Status switch
+        {
+            PaperclipStatus.WaitingApproval => Loc.T("Cancelar", "Cancel"),
+            PaperclipStatus.NeedsLogin => Loc.T("Conectar", "Connect"),
+            _ => Loc.T("Desconectar", "Disconnect"),
+        };
+        PaperclipButton.Visibility = paperclip.HasKey || paperclip.Status is PaperclipStatus.WaitingApproval or PaperclipStatus.NeedsLogin
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RenderRemote(IReadOnlyList<AgentProcess> agents)
@@ -344,6 +377,7 @@ public partial class SettingsWindow : Window
         s.WatchCodex = CodexSwitch.IsChecked == true;
         s.WatchOthers = OthersSwitch.IsChecked == true;
         s.RemoteEnabled = RemoteSwitch.IsChecked == true;
+        s.PaperclipEnabled = PaperclipSwitch.IsChecked == true;
         s.KeepRunningWithLidClosed = LidSwitch.IsChecked == true;
         s.KeepDisplayOn = DisplaySwitch.IsChecked == true;
         s.SlashWhileLidClosed = SlashSwitch.IsChecked == true;
@@ -444,6 +478,14 @@ public partial class SettingsWindow : Window
         }
         _integrationsCheckedUtc = DateTime.MinValue;
         Render();
+    }
+
+    private void OnPaperclipClick(object sender, RoutedEventArgs e)
+    {
+        if (_engine.Paperclip is not { } paperclip) return;
+        if (paperclip.Status == PaperclipStatus.WaitingApproval) paperclip.CancelConnect();
+        else if (paperclip.Status == PaperclipStatus.NeedsLogin) paperclip.Connect();
+        else paperclip.Disconnect();
     }
 
     private void OnCopyTunnel(object sender, RoutedEventArgs e) =>

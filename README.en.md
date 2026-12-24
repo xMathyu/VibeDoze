@@ -26,6 +26,7 @@ The app is in English and Spanish: it starts in your Windows display language an
 | **Thermal protection** | Reads Windows' ACPI thermal sensors (no admin needed). As soon as the temperature reaches or passes the limit (80 °C by default), it puts the laptop to sleep or hibernates it, with no waiting. If Windows is already putting it to sleep (for example, when you close the lid), it gives it 75 s to fall asleep, because a sleeping laptop cools down. If with the lid closed sleep doesn't start within 75 s, it hibernates. With the lid open it warns you 30 s before; if you choose *Ignore*, the protection pauses for 15 min or until you close the lid, whichever comes first. While agents are working or the lid is closed, the log records the temperature every minute. By default it **only acts on battery**: plugged in, running hot is normal (charging, gaming, agents running). You can change this with "Only on battery". |
 | **Low battery** | Below the percentage you choose, it stops keeping the laptop awake and, if the lid is closed, puts it to sleep. |
 | **Agents over SSH** | Claude Code or Codex installed on a server (an EC2 instance, for example) that you reach over SSH from the laptop: their hooks arrive through the same SSH tunnel. See [Agents on a server over SSH](#agents-on-a-server-over-ssh). |
+| **Paperclip** | The agents of a [Paperclip](https://github.com/paperclipai/paperclip) running on the laptop, inside WSL or Docker too. See [Paperclip agents](#paperclip-agents). |
 
 ## Download
 
@@ -147,6 +148,21 @@ How it behaves:
 - If you open several connections to the same server, the first one opens the tunnel. The others warn `remote port forwarding failed`, which is harmless, and their sessions use that same tunnel while the first one stays open.
 - To test the tunnel from the server: `curl http://127.0.0.1:47811/ping`.
 
+## Paperclip agents
+
+Paperclip launches its agents on its own, often inside WSL or Docker, where VibeDoze can't see the processes or receive the hooks. So it asks Paperclip directly, every 5 seconds, which agents are working:
+
+1. In *Settings → Agents → Paperclip*, turn on **Watch Paperclip**.
+2. Press **Connect** and approve the access on the Paperclip page that opens in the browser. You only need to do it once.
+
+In the panel, each working agent shows up as *Paperclip · CEO*, with the name of its company.
+
+- A task in progress counts as work. If the agent is waiting for your answer, or its task is queued, the laptop can sleep. Paperclip's scheduled tasks don't run while it sleeps either.
+- A task that shows no sign of life for 30 min counts as finished (`HookHardCapMinutes`).
+- It only connects to `127.0.0.1`, on port 3100. For another port, change `PaperclipPort`.
+- Paperclip has no read-only keys. VibeDoze's key acts as your user, without instance admin rights, and VibeDoze only uses it to check on the agents and to renew it. It's stored encrypted for your Windows user, expires after 30 days and renews itself. **Disconnect** revokes it.
+- If Paperclip runs in WSL without sign-in (`local_trusted`), it refuses connections from Windows. Use its `authenticated` mode.
+
 ## Lid closed and Modern Standby
 
 To keep working with the lid closed, VibeDoze temporarily changes the *"When I close the lid"* action to *"Do nothing"* in **all** your power plans. That also covers the case where the manufacturer's app switches plans (Silent, Turbo…). It undoes it when the agents finish.
@@ -188,6 +204,7 @@ Advanced settings, only editable in `settings.json` (*Settings → General → A
 | `WatchOthers` / `OtherAgents` | `false` | Watches other agents by exe name (`opencode`, `aider`) or command fragment (`@google/gemini-cli`) |
 | `RemotePort` | `47811` | Port for the hooks over SSH: the same number on both sides of the `RemoteForward` |
 | `RemoteToken` | (generated) | Every hook on the server sends it; if you delete it, a new one is generated and you need to reinstall on the server |
+| `PaperclipPort` | `3100` | Paperclip's port on this laptop |
 
 ## Command line
 

@@ -1,9 +1,11 @@
-VibeDoze keeps your laptop awake while Claude Code or Codex are working, even with the lid closed, and puts it to sleep when they finish. It also includes *Keep active* (screen on and Teams showing Available) and thermal and battery protection.
+VibeDoze keeps your laptop awake while Claude Code, Codex or your Paperclip agents are working, even with the lid closed, and puts it to sleep when they finish. It also includes *Keep active* (screen on and Teams showing Available) and thermal and battery protection.
 
 ### What's new
 
-- **English and Spanish.** The whole app (panel, settings, notifications, countdown and tray icon) is now available in English and Spanish. It starts in your Windows display language: Spanish if Windows is in any Spanish variant, English otherwise. You can change it anytime in *Settings → General → Language*, and the change applies right away, no restart needed.
-- In English, times follow your regional format (for example, 5:30 PM).
+- **Paperclip agents.** VibeDoze can now keep the laptop awake while the agents of a [Paperclip](https://github.com/paperclipai/paperclip) running on it are working, inside WSL or Docker too. Turn on **Watch Paperclip** in *Settings → Agents → Paperclip*, press **Connect** and approve the access once in the browser. It's off by default.
+- Each working agent shows up in the panel as *Paperclip · CEO*, with the name of its company. If an agent is waiting for your answer, or its task is queued, the laptop can sleep.
+- VibeDoze only connects to Paperclip on this laptop (`127.0.0.1`). Paperclip has no read-only keys, so VibeDoze's key acts as your user, without instance admin rights. It's stored encrypted, and **Disconnect** revokes it.
+- If Paperclip runs in WSL, it needs its `authenticated` mode: in `local_trusted` it refuses connections from Windows.
 
 ### Install
 
@@ -20,7 +22,10 @@ Requirements: Windows 10/11 x64.
 
 ### Novedades
 
-- **Inglés y español.** Toda la app (panel, ajustes, notificaciones, cuenta regresiva e icono de la bandeja) está ahora en inglés y en español. Arranca en el idioma de Windows: español si Windows está en cualquier variante de español, inglés en los demás casos. Puedes cambiarlo cuando quieras en *Ajustes → General → Idioma* y se aplica al momento, sin reiniciar. Si tu Windows está en inglés y prefieres la app en español, elígelo ahí.
+- **Agentes de Paperclip.** VibeDoze ya puede mantener despierta la laptop mientras trabajan los agentes de un [Paperclip](https://github.com/paperclipai/paperclip) que corre en ella, también dentro de WSL o Docker. Activa **Vigilar Paperclip** en *Ajustes → Agentes → Paperclip*, pulsa **Conectar** y aprueba el acceso una vez en el navegador. Viene desactivado.
+- Cada agente que trabaja aparece en el panel como *Paperclip · CEO*, con el nombre de su empresa. Si un agente espera tu respuesta o su tarea está en cola, la laptop puede dormir.
+- VibeDoze solo se conecta al Paperclip de esta laptop (`127.0.0.1`). Paperclip no tiene claves de solo lectura, así que la de VibeDoze actúa con tu usuario, sin permisos de administrador de la instancia. Se guarda cifrada y **Desconectar** la revoca.
+- Si Paperclip corre en WSL, necesita su modo `authenticated`: en `local_trusted` rechaza las conexiones desde Windows.
 
 ### Instalación
 

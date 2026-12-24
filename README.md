@@ -26,6 +26,7 @@ La app está en español e inglés: arranca en el idioma de Windows y se cambia 
 | **Protección térmica** | Lee los sensores térmicos ACPI de Windows (sin admin). Apenas la temperatura llega al límite o lo supera (80 °C por defecto), suspende o hiberna, sin esperar. Si Windows ya la está suspendiendo (por ejemplo, al cerrar la tapa), le da 75 s para dormirse, porque una laptop dormida se enfría. Si con la tapa cerrada la suspensión no entra en 75 s, hiberna. Con la tapa abierta avisa 30 s antes; si eliges *Ignorar*, la protección queda en pausa 15 min o hasta que cierres la tapa, lo que ocurra primero. Mientras hay agentes trabajando o la tapa está cerrada, el registro anota la temperatura cada minuto. Por defecto **solo actúa con batería**: enchufada es normal que se caliente (cargando, jugando con agentes corriendo). Se puede cambiar con "Solo con batería". |
 | **Batería baja** | Por debajo del porcentaje elegido deja de mantenerla despierta y, si la tapa está cerrada, la suspende. |
 | **Agentes por SSH** | Claude Code o Codex instalados en un servidor (una instancia EC2, por ejemplo) al que entras por SSH desde la laptop: sus hooks llegan por el mismo túnel SSH. Ver [Agentes en un servidor por SSH](#agentes-en-un-servidor-por-ssh). |
+| **Paperclip** | Los agentes de un [Paperclip](https://github.com/paperclipai/paperclip) que corre en la laptop, también dentro de WSL o Docker. Ver [Agentes de Paperclip](#agentes-de-paperclip). |
 
 ## Descargar
 
@@ -147,6 +148,21 @@ Cómo se comporta:
 - Si abres varias conexiones al mismo servidor, la primera abre el túnel. Las demás avisan `remote port forwarding failed`, sin consecuencias, y sus sesiones usan ese mismo túnel mientras la primera siga abierta.
 - Para probar el túnel desde el servidor: `curl http://127.0.0.1:47811/ping`.
 
+## Agentes de Paperclip
+
+Paperclip lanza sus agentes por su cuenta, a menudo dentro de WSL o Docker, donde VibeDoze no ve los procesos ni recibe los hooks. Por eso le pregunta directamente a Paperclip, cada 5 segundos, qué agentes están trabajando:
+
+1. En *Ajustes → Agentes → Paperclip*, activa **Vigilar Paperclip**.
+2. Pulsa **Conectar** y aprueba el acceso en la página de Paperclip que se abre en el navegador. Solo hace falta una vez.
+
+En el panel, cada agente que trabaja aparece como *Paperclip · CEO*, con el nombre de su empresa.
+
+- Cuenta como trabajo una tarea en curso. Si el agente espera tu respuesta, o su tarea está en cola, la laptop puede dormir. Las tareas programadas de Paperclip tampoco corren mientras duerme.
+- Una tarea que lleva 30 min sin dar señales se da por terminada (`HookHardCapMinutes`).
+- Solo se conecta a `127.0.0.1`, en el puerto 3100. Para otro, cambia `PaperclipPort`.
+- Paperclip no ofrece claves de solo lectura. La de VibeDoze actúa con tu usuario, sin permisos de administrador de la instancia, y VibeDoze solo la usa para consultar y para renovarla. Se guarda cifrada para tu usuario de Windows, caduca a los 30 días y se renueva sola. **Desconectar** la revoca.
+- Si Paperclip corre en WSL sin inicio de sesión (`local_trusted`), rechaza las conexiones desde Windows. Usa su modo `authenticated`.
+
 ## Tapa cerrada y Modern Standby
 
 Para seguir trabajando con la tapa cerrada, VibeDoze cambia temporalmente la acción *"Al cerrar la tapa"* a *"No hacer nada"* en **todos** tus planes de energía. Así se cubre también el caso en que la app del fabricante cambia de plan (Silent, Turbo…). Lo deshace cuando los agentes terminan.
@@ -188,6 +204,7 @@ Ajustes avanzados, solo editables en `settings.json` (*Ajustes → General → A
 | `WatchOthers` / `OtherAgents` | `false` | Vigila otros agentes por nombre de exe (`opencode`, `aider`) o fragmento de comando (`@google/gemini-cli`) |
 | `RemotePort` | `47811` | Puerto de los hooks por SSH: el mismo número en los dos lados del `RemoteForward` |
 | `RemoteToken` | (se genera) | Lo envía cada hook del servidor; si lo borras se genera otro y hay que reinstalar en el servidor |
+| `PaperclipPort` | `3100` | Puerto de Paperclip en esta laptop |
 
 ## Línea de comandos
 

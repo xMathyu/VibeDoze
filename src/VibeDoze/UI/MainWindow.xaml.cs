@@ -298,7 +298,9 @@ public partial class MainWindow : Window
         string subtitle = a.Project ?? AgentLocation(a);
         if (watched && a.Subagents > 0)
             subtitle += a.Subagents == 1 ? Loc.T(" · 1 subagente", " · 1 subagent") : Loc.T($" · {a.Subagents} subagentes", $" · {a.Subagents} subagents");
-        subtitle += a.Remote ? " · SSH" : a.HookDriven ? " · hooks" : a.Server ? Loc.T(" · sin hooks", " · no hooks") : " · CPU";
+        int runs = a.Kind == AgentKind.Paperclip ? a.Conversations.Values.Count(c => c.State == TurnState.Working) : 0;
+        if (runs > 1) subtitle += Loc.T($" · {runs} tareas", $" · {runs} tasks");
+        subtitle += a.Kind == AgentKind.Paperclip ? string.Empty : a.Remote ? " · SSH" : a.HookDriven ? " · hooks" : a.Server ? Loc.T(" · sin hooks", " · no hooks") : " · CPU";
         return new SessionRow
         {
             Title = $"{AgentRules.DisplayName(a.Kind)} · {a.Host}",

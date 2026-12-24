@@ -72,6 +72,9 @@ internal static class Localizer
         ["Hooks de Codex"] = "Codex hooks",
         ["Sin hooks, VibeDoze detecta el trabajo por uso de CPU, salvo en la extensión de Codex, que necesita hooks. Con hooks sabe exactamente cuándo empieza y termina cada respuesta."] =
             "Without hooks, VibeDoze detects work by CPU use, except for the Codex extension, which needs hooks. With hooks it knows exactly when each response starts and ends.",
+        ["Vigilar Paperclip"] = "Watch Paperclip",
+        ["Para los agentes de un Paperclip que corre en esta laptop, también dentro de WSL o Docker. VibeDoze le pregunta cuáles están trabajando."] =
+            "For the agents of a Paperclip running on this laptop, inside WSL or Docker too. VibeDoze asks it which ones are working.",
         ["Agentes en un servidor (SSH)"] = "Agents on a server (SSH)",
         ["Agentes en un servidor por SSH"] = "Agents on a server over SSH",
         ["Recibir sus hooks por SSH"] = "Receive their hooks over SSH",

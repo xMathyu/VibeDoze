@@ -63,6 +63,8 @@ internal sealed class Engine : IDisposable
     private readonly ActivityKeeper _activity = new();
     private readonly HookServer _hookServer;
     private readonly RemoteHookServer _remote;
+    private PaperclipMonitor? _paperclip;
+    private bool _paperclipLostNotified;
     private readonly ConcurrentQueue<HookMessage> _inbox = new();
     /// <summary>Agent kinds whose hooks are installed and have reported at least once.</summary>
     private readonly HashSet<AgentKind> _hookKinds = new();
@@ -157,6 +159,7 @@ internal sealed class Engine : IDisposable
         _hookServer = new HookServer(m => _inbox.Enqueue(m));
         _remote = new RemoteHookServer(m => _inbox.Enqueue(m));
         SyncRemote();
+        SyncPaperclip();
 
         RepairIntegrations();
 
@@ -192,6 +195,8 @@ internal sealed class Engine : IDisposable
     public ClaudeIntegration ClaudeHooks { get; } = new();
     public CodexIntegration CodexHooks { get; } = new();
     public RemoteHookServer Remote => _remote;
+    /// <summary>Null while Paperclip isn't watched.</summary>
+    public PaperclipMonitor? Paperclip => _paperclip;
     public ThermalMonitor Thermal => _thermal;
 
     public bool LidClosed { get; private set; }
@@ -233,6 +238,7 @@ internal sealed class Engine : IDisposable
     {
         AgentKind.Claude => Settings.WatchClaude,
         AgentKind.Codex => Settings.WatchCodex,
+        AgentKind.Paperclip => Settings.PaperclipEnabled,
         _ => Settings.WatchOthers,
     };
 
@@ -250,6 +256,7 @@ internal sealed class Engine : IDisposable
         Settings.Language = Loc.Normalize(Settings.Language);
         Loc.Apply(Settings.Language); // windows relabel themselves before the refresh below repaints them
         SyncRemote();
+        SyncPaperclip();
         SettingsStore.Save(Settings);
         LogThermalConfig();
         Refresh();
@@ -264,6 +271,32 @@ internal sealed class Engine : IDisposable
             SettingsStore.Save(Settings);
         }
         _remote.Configure(Settings.RemoteEnabled ? Settings.RemotePort : 0, Settings.RemoteToken);
+    }
+
+    /// <summary>Follows Paperclip's agents while that's on.</summary>
+    private void SyncPaperclip()
+    {
+        if (Settings.PaperclipEnabled ? _paperclip?.Port == Settings.PaperclipPort : _paperclip is null) return;
+        _paperclip?.Dispose();
+        _paperclip = null;
+        _paperclipLostNotified = false;
+        if (!Settings.PaperclipEnabled) return;
+        var ui = Dispatcher.CurrentDispatcher;
+        _paperclip = new PaperclipMonitor(Settings.PaperclipPort, Settings.PaperclipKey, key => ui.InvokeAsync(() =>
+        {
+            Settings.PaperclipKey = key;
+            SettingsStore.Save(Settings);
+        }).Task);
+    }
+
+    private void ReadPaperclip(DateTime now)
+    {
+        _tracker.ApplyPaperclip(_paperclip?.Runs(now) ?? Array.Empty<PaperclipRun>(), now);
+        bool lost = _paperclip is { Status: PaperclipStatus.NeedsLogin, KeyRejected: true };
+        if (lost && !_paperclipLostNotified)
+            RaiseNotify("Paperclip", Loc.T("Paperclip ya no acepta la clave de VibeDoze: sus agentes no mantienen despierta la laptop. Conéctalo otra vez en Ajustes › Agentes.",
+                "Paperclip no longer accepts VibeDoze's key: its agents won't keep the laptop awake. Connect it again in Settings › Agents."));
+        _paperclipLostNotified = lost;
     }
 
     /// <summary>
@@ -369,6 +402,7 @@ internal sealed class Engine : IDisposable
                 OnHook(message, now);
 
             if (_tick % 3 == 0) Scan(now);
+            ReadPaperclip(now);
             if (_tick % 5 == 0) _thermal.Sample();
             _tick++;
 
@@ -1085,6 +1119,7 @@ internal sealed class Engine : IDisposable
         _heartbeat.Dispose();
         _hookServer.Dispose();
         _remote.Dispose();
+        _paperclip?.Dispose();
         foreach (var h in _powerNotifications) Native.UnregisterPowerSettingNotification(h);
         if (_suspendNotification != IntPtr.Zero) Native.UnregisterSuspendResumeNotification(_suspendNotification);
         _slash.Dispose(keepDark: DateTime.UtcNow < _sessionEndingUntilUtc);

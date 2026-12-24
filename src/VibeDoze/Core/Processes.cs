@@ -7,6 +7,8 @@ public enum AgentKind
     Claude,
     Codex,
     Other,
+    /// <summary>An agent of a Paperclip server on this laptop (see PaperclipMonitor).</summary>
+    Paperclip,
 }
 
 internal readonly record struct ProcEntry(int Pid, int ParentPid, string Name);
@@ -146,6 +148,7 @@ internal static class AgentRules
     {
         AgentKind.Claude => "Claude Code",
         AgentKind.Codex => "Codex",
+        AgentKind.Paperclip => "Paperclip",
         _ => Loc.T("Agente", "Agent"),
     };
 }
