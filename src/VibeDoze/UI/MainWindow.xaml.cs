@@ -223,7 +223,8 @@ public partial class MainWindow : Window
         ClaudeTileSub.Text = TileSummary(AgentKind.Claude, agents, s.WatchClaude);
         CodexTileSub.Text = TileSummary(AgentKind.Codex, agents, s.WatchCodex);
         LidTileSub.Text = s.KeepRunningWithLidClosed ? Loc.T("Sigue trabajando", "Keeps working") : Loc.T("Suspende normal", "Sleeps as usual");
-        ActiveTileSub.Text = !_engine.KeepActive ? Loc.T("Pantalla y Teams", "Screen and Teams")
+        ActiveTileSub.Text = !_engine.KeepActive
+                ? s.KeepActiveScreenOff ? Loc.T("Pantalla apagada", "Screen off") : Loc.T("Pantalla y Teams", "Screen and Teams")
             : _engine.KeepActiveUntilUtc is { } until ? Loc.T($"Hasta las {Format.Clock(until)}", $"Until {Format.Clock(until)}")
             : Loc.T("Sin límite", "No limit");
     }
@@ -326,6 +327,8 @@ public partial class MainWindow : Window
         int selected = !_engine.KeepActive ? -1 : _engine.KeepActiveUntilUtc is null ? 0 : _engine.KeepActiveMinutes ?? -1;
         foreach (var child in TimerSegments.Children.OfType<RadioButton>())
             child.IsChecked = child.Tag is string tag && int.TryParse(tag, out int m) && m == selected;
+        bool screenOff = _engine.Settings.KeepActiveScreenOff;
+        ScreenOffSwitch.IsChecked = screenOff;
 
         if (_engine.KeepActiveUntilUtc is { } until)
         {
@@ -341,7 +344,9 @@ public partial class MainWindow : Window
         else
         {
             TimerRemaining.Text = string.Empty;
-            TimerStatus.Text = Loc.T("Pantalla y Teams activos con F15, como Caffeine", "Screen and Teams kept active with F15, like Caffeine");
+            TimerStatus.Text = screenOff
+                ? Loc.T("Solo sigue despierta: Teams puede verte Ausente", "It just stays awake: Teams may show you as Away")
+                : Loc.T("Pantalla y Teams activos con F15, como Caffeine", "Screen and Teams kept active with F15, like Caffeine");
         }
     }
 
@@ -400,6 +405,13 @@ public partial class MainWindow : Window
     {
         if (_rendering || sender is not RadioButton { Tag: string tag } || !int.TryParse(tag, out int minutes)) return;
         _engine.StartKeepActive(minutes == 0 ? null : minutes);
+    }
+
+    private void OnScreenOffClick(object sender, RoutedEventArgs e)
+    {
+        if (_rendering) return;
+        _engine.Settings.KeepActiveScreenOff = ScreenOffSwitch.IsChecked == true;
+        _engine.SaveSettings(); // applies at once if Mantener activa is on
     }
 
     private void OnProtectionClick(object sender, RoutedEventArgs e)

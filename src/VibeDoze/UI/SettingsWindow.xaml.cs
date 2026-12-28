@@ -113,6 +113,7 @@ public partial class SettingsWindow : Window
             PaperclipSwitch.IsChecked = s.PaperclipEnabled;
             LidSwitch.IsChecked = s.KeepRunningWithLidClosed;
             DisplaySwitch.IsChecked = s.KeepDisplayOn;
+            ScreenOffSwitch.IsChecked = s.KeepActiveScreenOff;
             SlashRow.Visibility = SlashLight.Present ? Visibility.Visible : Visibility.Collapsed;
             SlashSwitch.IsChecked = s.SlashWhileLidClosed;
             SlashDarkRow.Visibility = SlashRow.Visibility;
@@ -380,6 +381,7 @@ public partial class SettingsWindow : Window
         s.PaperclipEnabled = PaperclipSwitch.IsChecked == true;
         s.KeepRunningWithLidClosed = LidSwitch.IsChecked == true;
         s.KeepDisplayOn = DisplaySwitch.IsChecked == true;
+        s.KeepActiveScreenOff = ScreenOffSwitch.IsChecked == true;
         s.SlashWhileLidClosed = SlashSwitch.IsChecked == true;
         s.SlashOffWhileOpen = SlashDarkSwitch.IsChecked == true;
         s.ThermalGuard = ThermalSwitch.IsChecked == true;

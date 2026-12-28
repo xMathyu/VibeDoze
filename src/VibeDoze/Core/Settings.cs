@@ -54,6 +54,8 @@ public sealed class AppSettings
     // ── Mantener activa ──
     /// <summary>Last custom duration typed for Mantener activa.</summary>
     public int CustomTimerMinutes { get; set; } = 90;
+    /// <summary>Mantener activa only keeps the laptop awake: the screen turns off as set in Windows and F15 isn't pressed.</summary>
+    public bool KeepActiveScreenOff { get; set; } = false;
 
     // ── Protection ──
     public bool ThermalGuard { get; set; } = true;

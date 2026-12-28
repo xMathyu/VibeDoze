@@ -409,7 +409,7 @@
                         </Border>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Mantener activa" FontFamily="{StaticResource VD.DisplayFont}" FontSize="24" FontWeight="Bold" />
-                            <TextBlock Text="Pantalla encendida y Teams, Slack… en Disponible, como Caffeine." Style="{StaticResource VD.Caption}" FontSize="13" />
+                            <TextBlock Text="La laptop sigue despierta el tiempo que elijas, como con Caffeine." Style="{StaticResource VD.Caption}" FontSize="13" />
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource VD.GroupCard}">
@@ -443,10 +443,19 @@
                                     <TextBlock Text="Personalizado" Style="{StaticResource VD.RowTitle}" VerticalAlignment="Center" />
                                 </DockPanel>
                             </Border>
+                            <Border Style="{StaticResource VD.RowNext}">
+                                <DockPanel>
+                                    <CheckBox x:Name="ScreenOffSwitch" DockPanel.Dock="Right" Style="{StaticResource VD.Switch}" Margin="12,0,0,0" Click="OnChanged" AutomationProperties.Name="Con la pantalla apagada" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Con la pantalla apagada" Style="{StaticResource VD.RowTitle}" />
+                                        <TextBlock Text="La pantalla se apaga según tu ajuste de Windows y la laptop sigue despierta, por ejemplo para usar Claude desde el teléfono. Teams puede verte Ausente." Style="{StaticResource VD.Caption}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
                     <TextBlock Style="{StaticResource VD.Caption}" Margin="4,8,0,0"
-                               Text="Tras un minuto sin teclado ni mouse pulsa F15, una tecla que ninguna app usa. Sigue con la tapa cerrada: no se suspende, Teams te ve Disponible y un monitor externo queda encendido. Con un tiempo elegido dura eso aunque Claude termine antes; sin límite, se desactiva cuando Claude termina. Al desactivarse, la laptop vuelve a suspenderse como siempre. Si se suspende antes, también se desactiva." />
+                               Text="Tras un minuto sin teclado ni mouse pulsa F15, una tecla que ninguna app usa. Sigue con la tapa cerrada: no se suspende, Teams te ve Disponible y un monitor externo queda encendido. Con la pantalla apagada no pulsa F15: solo evita que se suspenda. Con un tiempo elegido dura eso aunque Claude termine antes; sin límite, se desactiva cuando Claude termina. Al desactivarse, la laptop vuelve a suspenderse como siempre. Si se suspende antes, también se desactiva." />
                 </StackPanel>
 
                 <!-- Protection -->

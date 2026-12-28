@@ -203,7 +203,10 @@ internal sealed class Engine : IDisposable
     public bool DisplayOn { get; private set; } = true;
     public bool OnBattery { get; private set; }
     public int? BatteryPercent { get; private set; }
-    /// <summary>Mantener activa: the screen on and F15 presses (Teams stays available), the lid as when agents work.</summary>
+    /// <summary>
+    /// Mantener activa: the screen on and F15 presses (Teams stays available), the lid as when agents work. With
+    /// <see cref="AppSettings.KeepActiveScreenOff"/> it only keeps the laptop awake.
+    /// </summary>
     public bool KeepActive { get; private set; }
     /// <summary>When Mantener activa ends; null: no time limit (it ends when the agents that work meanwhile finish).</summary>
     public DateTime? KeepActiveUntilUtc { get; private set; }
@@ -310,9 +313,10 @@ internal sealed class Engine : IDisposable
         KeepActiveUntilUtc = minutes is { } m ? DateTime.UtcNow.AddMinutes(m) : null;
         _keepActiveSawWork = false;
         RuntimeStateStore.Update(s => s.KeepActiveUntilUtc = KeepActiveUntilUtc);
-        Log.Info(KeepActiveUntilUtc is { } until
+        Log.Info((KeepActiveUntilUtc is { } until
             ? $"Mantener activa: {minutes} min, hasta las {until.ToLocalTime():HH:mm}"
-            : "Mantener activa: sin límite de tiempo (hasta que terminen los agentes)");
+            : "Mantener activa: sin límite de tiempo (hasta que terminen los agentes)")
+            + (Settings.KeepActiveScreenOff ? " · con la pantalla apagada" : string.Empty));
         Refresh();
     }
 
@@ -498,9 +502,10 @@ internal sealed class Engine : IDisposable
 
     /// <summary>
     /// F15 while Mantener activa keeps the laptop awake, the lid closed too (Teams stays available): never on hold
-    /// or once a sleep has started, so it can't wake the screen back up.
+    /// or once a sleep has started, so it can't wake the screen back up. Nor with the screen off: Windows takes F15
+    /// as someone at the keyboard, and the screen would never turn off.
     /// </summary>
-    private bool PressKeys => KeepActive && _power.KeepingAwake && HoldReason is null;
+    private bool PressKeys => KeepActive && !Settings.KeepActiveScreenOff && _power.KeepingAwake && HoldReason is null;
 
     private void ReadBattery()
     {
@@ -563,7 +568,10 @@ internal sealed class Engine : IDisposable
             _awakeForKeepActive = busy.Count == 0;
         }
         // Mantener activa keeps on any screen someone may be looking at: an external monitor with the lid closed too.
-        bool display = want && (KeepActive ? !Bagged : Settings.KeepDisplayOn && !LidClosed);
+        // With its screen off, only a working agent can ask for the screen (KeepDisplayOn).
+        bool display = want && (KeepActive && !Settings.KeepActiveScreenOff
+            ? !Bagged
+            : busy.Count > 0 && Settings.KeepDisplayOn && !LidClosed);
         _power.SetKeepAwake(want, display, PowerReason(busy));
         if (powerPlans)
         {
@@ -857,6 +865,10 @@ internal sealed class Engine : IDisposable
                 : busy.Count == 0 ? Loc.T("Manteniendo activa", "Keeping active")
                 : Loc.T("Manteniendo despierta", "Keeping awake");
             Detail = busy.Count > 0 ? DescribeBusy(busy)
+                : Settings.KeepActiveScreenOff
+                    ? KeepActiveUntilUtc is { } end
+                        ? Loc.T($"Despierta hasta las {Loc.Clock(end)}. La pantalla puede apagarse.", $"Awake until {Loc.Clock(end)}. The screen can turn off.")
+                        : Loc.T("Despierta, sin límite de tiempo. La pantalla puede apagarse.", "Awake, no time limit. The screen can turn off.")
                 : KeepActiveUntilUtc is { } until
                     ? Loc.T($"Pantalla y Teams activos hasta las {Loc.Clock(until)}", $"Screen and Teams active until {Loc.Clock(until)}")
                 : Loc.T("Pantalla y Teams activos, sin límite de tiempo", "Screen and Teams active, no time limit");

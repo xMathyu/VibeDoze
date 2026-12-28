@@ -2,10 +2,9 @@ VibeDoze keeps your laptop awake while Claude Code, Codex or your Paperclip agen
 
 ### What's new
 
-- **Paperclip agents.** VibeDoze can now keep the laptop awake while the agents of a [Paperclip](https://github.com/paperclipai/paperclip) running on it are working, inside WSL or Docker too. Turn on **Watch Paperclip** in *Settings → Agents → Paperclip*, press **Connect** and approve the access once in the browser. It's off by default.
-- Each working agent shows up in the panel as *Paperclip · CEO*, with the name of its company. If an agent is waiting for your answer, or its task is queued, the laptop can sleep.
-- VibeDoze only connects to Paperclip on this laptop (`127.0.0.1`). Paperclip has no read-only keys, so VibeDoze's key acts as your user, without instance admin rights. It's stored encrypted, and **Disconnect** revokes it.
-- If Paperclip runs in WSL, it needs its `authenticated` mode: in `local_trusted` it refuses connections from Windows.
+- **Keep active with the screen off.** A new switch, **With the screen off**, keeps the laptop awake for the hours you choose without keeping the screen on: it turns off as set in Windows. You'll find it in the panel, under the durations, and in *Settings → Keep active*. It's off by default.
+- Use it to leave the laptop available to Claude from your phone, for example with `claude remote-control`. Choose a duration rather than *No limit*, which ends when Claude finishes its first task.
+- In this mode VibeDoze doesn't press F15, so Teams may show you as Away. Battery and thermal protection still apply.
 
 ### Install
 
@@ -22,10 +21,9 @@ Requirements: Windows 10/11 x64.
 
 ### Novedades
 
-- **Agentes de Paperclip.** VibeDoze ya puede mantener despierta la laptop mientras trabajan los agentes de un [Paperclip](https://github.com/paperclipai/paperclip) que corre en ella, también dentro de WSL o Docker. Activa **Vigilar Paperclip** en *Ajustes → Agentes → Paperclip*, pulsa **Conectar** y aprueba el acceso una vez en el navegador. Viene desactivado.
-- Cada agente que trabaja aparece en el panel como *Paperclip · CEO*, con el nombre de su empresa. Si un agente espera tu respuesta o su tarea está en cola, la laptop puede dormir.
-- VibeDoze solo se conecta al Paperclip de esta laptop (`127.0.0.1`). Paperclip no tiene claves de solo lectura, así que la de VibeDoze actúa con tu usuario, sin permisos de administrador de la instancia. Se guarda cifrada y **Desconectar** la revoca.
-- Si Paperclip corre en WSL, necesita su modo `authenticated`: en `local_trusted` rechaza las conexiones desde Windows.
+- **Mantener activa con la pantalla apagada.** El nuevo interruptor **Con la pantalla apagada** mantiene despierta la laptop las horas que elijas sin dejar la pantalla encendida: se apaga según tu ajuste de Windows. Está en el panel, debajo de los tiempos, y en *Ajustes → Mantener activa*. Viene desactivado.
+- Sirve para dejar la laptop disponible para Claude desde el teléfono, por ejemplo con `claude remote-control`. Elige un tiempo en vez de *Sin límite*, que termina cuando Claude acaba su primera tarea.
+- En este modo VibeDoze no pulsa F15, así que Teams puede verte Ausente. Las protecciones térmica y de batería siguen activas.
 
 ### Instalación
 
