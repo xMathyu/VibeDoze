@@ -445,17 +445,17 @@
                             </Border>
                             <Border Style="{StaticResource VD.RowNext}">
                                 <DockPanel>
-                                    <CheckBox x:Name="ScreenOffSwitch" DockPanel.Dock="Right" Style="{StaticResource VD.Switch}" Margin="12,0,0,0" Click="OnChanged" AutomationProperties.Name="Con la pantalla apagada" />
+                                    <CheckBox x:Name="ScreenSwitch" DockPanel.Dock="Right" Style="{StaticResource VD.Switch}" Margin="12,0,0,0" Click="OnChanged" AutomationProperties.Name="Pantalla encendida" />
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Con la pantalla apagada" Style="{StaticResource VD.RowTitle}" />
-                                        <TextBlock Text="La pantalla se apaga según tu ajuste de Windows y la laptop sigue despierta, por ejemplo para usar Claude desde el teléfono. Teams puede verte Ausente." Style="{StaticResource VD.Caption}" />
+                                        <TextBlock Text="Pantalla encendida" Style="{StaticResource VD.RowTitle}" />
+                                        <TextBlock Text="Desactívalo para que la pantalla se apague según tu ajuste de Windows y la laptop siga despierta, por ejemplo para usar Claude desde el teléfono. Teams puede verte Ausente." Style="{StaticResource VD.Caption}" />
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
                         </StackPanel>
                     </Border>
                     <TextBlock Style="{StaticResource VD.Caption}" Margin="4,8,0,0"
-                               Text="Tras un minuto sin teclado ni mouse pulsa F15, una tecla que ninguna app usa. Sigue con la tapa cerrada: no se suspende, Teams te ve Disponible y un monitor externo queda encendido. Con la pantalla apagada no pulsa F15: solo evita que se suspenda. Con un tiempo elegido dura eso aunque Claude termine antes; sin límite, se desactiva cuando Claude termina. Al desactivarse, la laptop vuelve a suspenderse como siempre. Si se suspende antes, también se desactiva." />
+                               Text="Tras un minuto sin teclado ni mouse pulsa F15, una tecla que ninguna app usa. Sigue con la tapa cerrada: no se suspende, Teams te ve Disponible y un monitor externo queda encendido. Sin la pantalla encendida no pulsa F15: solo evita que se suspenda. Con un tiempo elegido dura eso aunque Claude termine antes; sin límite, se desactiva cuando Claude termina. Al desactivarse, la laptop vuelve a suspenderse como siempre. Si se suspende antes, también se desactiva." />
                 </StackPanel>
 
                 <!-- Protection -->

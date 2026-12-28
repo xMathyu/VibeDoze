@@ -328,7 +328,7 @@ public partial class MainWindow : Window
         foreach (var child in TimerSegments.Children.OfType<RadioButton>())
             child.IsChecked = child.Tag is string tag && int.TryParse(tag, out int m) && m == selected;
         bool screenOff = _engine.Settings.KeepActiveScreenOff;
-        ScreenOffSwitch.IsChecked = screenOff;
+        ScreenSwitch.IsChecked = !screenOff;
 
         if (_engine.KeepActiveUntilUtc is { } until)
         {
@@ -345,7 +345,7 @@ public partial class MainWindow : Window
         {
             TimerRemaining.Text = string.Empty;
             TimerStatus.Text = screenOff
-                ? Loc.T("Solo sigue despierta: Teams puede verte Ausente", "It just stays awake: Teams may show you as Away")
+                ? Loc.T("La pantalla se apaga; Teams puede verte Ausente", "The screen turns off; Teams may show you as Away")
                 : Loc.T("Pantalla y Teams activos con F15, como Caffeine", "Screen and Teams kept active with F15, like Caffeine");
         }
     }
@@ -407,10 +407,10 @@ public partial class MainWindow : Window
         _engine.StartKeepActive(minutes == 0 ? null : minutes);
     }
 
-    private void OnScreenOffClick(object sender, RoutedEventArgs e)
+    private void OnScreenClick(object sender, RoutedEventArgs e)
     {
         if (_rendering) return;
-        _engine.Settings.KeepActiveScreenOff = ScreenOffSwitch.IsChecked == true;
+        _engine.Settings.KeepActiveScreenOff = ScreenSwitch.IsChecked != true;
         _engine.SaveSettings(); // applies at once if Mantener activa is on
     }
 

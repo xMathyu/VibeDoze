@@ -2,9 +2,9 @@ VibeDoze keeps your laptop awake while Claude Code, Codex or your Paperclip agen
 
 ### What's new
 
-- **Keep active with the screen off.** A new switch, **With the screen off**, keeps the laptop awake for the hours you choose without keeping the screen on: it turns off as set in Windows. You'll find it in the panel, under the durations, and in *Settings → Keep active*. It's off by default.
-- Use it to leave the laptop available to Claude from your phone, for example with `claude remote-control`. Choose a duration rather than *No limit*, which ends when Claude finishes its first task.
-- In this mode VibeDoze doesn't press F15, so Teams may show you as Away. Battery and thermal protection still apply.
+- **Clearer switch in Keep active.** *With the screen off*, added in 1.10.0, is now **Screen on** and works the way you'd expect: on, the screen stays on; off, it turns off as set in Windows while the laptop stays awake for the time you choose. If you had already changed it, your choice is kept.
+- You'll find it in the panel, under the durations, and in *Settings → Keep active*. Turn it off to leave the laptop available to Claude from your phone, for example with `claude remote-control`. Choose a duration rather than *No limit*, which ends when Claude finishes its first task.
+- With it off, VibeDoze doesn't press F15, so Teams may show you as Away. Battery and thermal protection still apply.
 
 ### Install
 
@@ -21,9 +21,9 @@ Requirements: Windows 10/11 x64.
 
 ### Novedades
 
-- **Mantener activa con la pantalla apagada.** El nuevo interruptor **Con la pantalla apagada** mantiene despierta la laptop las horas que elijas sin dejar la pantalla encendida: se apaga según tu ajuste de Windows. Está en el panel, debajo de los tiempos, y en *Ajustes → Mantener activa*. Viene desactivado.
-- Sirve para dejar la laptop disponible para Claude desde el teléfono, por ejemplo con `claude remote-control`. Elige un tiempo en vez de *Sin límite*, que termina cuando Claude acaba su primera tarea.
-- En este modo VibeDoze no pulsa F15, así que Teams puede verte Ausente. Las protecciones térmica y de batería siguen activas.
+- **Interruptor más claro en Mantener activa.** *Con la pantalla apagada*, que llegó en la 1.10.0, ahora es **Pantalla encendida** y funciona como se espera: activado, la pantalla queda encendida; desactivado, se apaga según tu ajuste de Windows y la laptop sigue despierta el tiempo que elijas. Si ya lo habías cambiado, se respeta tu elección.
+- Está en el panel, debajo de los tiempos, y en *Ajustes → Mantener activa*. Desactívalo para dejar la laptop disponible para Claude desde el teléfono, por ejemplo con `claude remote-control`. Elige un tiempo en vez de *Sin límite*, que termina cuando Claude acaba su primera tarea.
+- Desactivado, VibeDoze no pulsa F15, así que Teams puede verte Ausente. Las protecciones térmica y de batería siguen activas.
 
 ### Instalación
 

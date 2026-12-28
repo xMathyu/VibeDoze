@@ -28,7 +28,7 @@ internal static class Localizer
             "No agents open. Works with VS Code, Cursor, JetBrains and any terminal.",
         ["Mantener activa durante"] = "Keep active for",
         ["Sin"] = "No limit",
-        ["Con la pantalla apagada"] = "With the screen off",
+        ["Pantalla encendida"] = "Screen on",
         ["Protección térmica"] = "Thermal protection",
         ["Protección de batería"] = "Battery protection",
         ["Batería baja"] = "Low battery",
@@ -113,15 +113,15 @@ internal static class Localizer
         // Settings: Keep active
         ["La laptop sigue despierta el tiempo que elijas, como con Caffeine."] =
             "The laptop stays awake for as long as you choose, like Caffeine.",
-        ["La pantalla se apaga según tu ajuste de Windows y la laptop sigue despierta, por ejemplo para usar Claude desde el teléfono. Teams puede verte Ausente."] =
-            "The screen turns off as set in Windows and the laptop stays awake, for example to use Claude from your phone. Teams may show you as Away.",
+        ["Desactívalo para que la pantalla se apague según tu ajuste de Windows y la laptop siga despierta, por ejemplo para usar Claude desde el teléfono. Teams puede verte Ausente."] =
+            "Turn it off to let the screen turn off as set in Windows while the laptop stays awake, for example to use Claude from your phone. Teams may show you as Away.",
         ["Desactivar"] = "Turn off",
         ["Sin límite"] = "No limit",
         ["Iniciar"] = "Start",
         ["Minutos personalizados"] = "Custom minutes",
         ["Personalizado"] = "Custom",
-        ["Tras un minuto sin teclado ni mouse pulsa F15, una tecla que ninguna app usa. Sigue con la tapa cerrada: no se suspende, Teams te ve Disponible y un monitor externo queda encendido. Con la pantalla apagada no pulsa F15: solo evita que se suspenda. Con un tiempo elegido dura eso aunque Claude termine antes; sin límite, se desactiva cuando Claude termina. Al desactivarse, la laptop vuelve a suspenderse como siempre. Si se suspende antes, también se desactiva."] =
-            "After a minute without keyboard or mouse it presses F15, a key no app uses. It keeps going with the lid closed: the laptop doesn't sleep, Teams sees you as Available and an external monitor stays on. With the screen off it doesn't press F15: it only keeps the laptop from sleeping. With a set time it lasts that long even if Claude finishes earlier; with no limit, it turns off when Claude finishes. Once it's off, the laptop sleeps as usual again. If the laptop sleeps before that, it turns off too.",
+        ["Tras un minuto sin teclado ni mouse pulsa F15, una tecla que ninguna app usa. Sigue con la tapa cerrada: no se suspende, Teams te ve Disponible y un monitor externo queda encendido. Sin la pantalla encendida no pulsa F15: solo evita que se suspenda. Con un tiempo elegido dura eso aunque Claude termine antes; sin límite, se desactiva cuando Claude termina. Al desactivarse, la laptop vuelve a suspenderse como siempre. Si se suspende antes, también se desactiva."] =
+            "After a minute without keyboard or mouse it presses F15, a key no app uses. It keeps going with the lid closed: the laptop doesn't sleep, Teams sees you as Available and an external monitor stays on. Without the screen on it doesn't press F15: it only keeps the laptop from sleeping. With a set time it lasts that long even if Claude finishes earlier; with no limit, it turns off when Claude finishes. Once it's off, the laptop sleeps as usual again. If the laptop sleeps before that, it turns off too.",
 
         // Settings: Protection
         ["Para que no se recaliente ni se quede sin batería dentro de una funda."] =
